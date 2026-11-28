@@ -2,6 +2,10 @@
 // src/data/catalogo.js
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+import { CLAVE_AVISO } from './avisoCambios';
+
+// Cada cuánto se vuelve a consultar la API aunque nadie avise (ms).
+const REFRESCO_MS = 30000;
 
 export const LOCALES_SEMILLA = [
   { id: 1, nombre: 'Coffee Break', ubicacion: 'Edificio Q, primer piso', apertura: '07:30', cierre: '19:00', preparacion: 12, estado: 'abierto', imagen: '/assets/img/local-1.jfif' },
@@ -63,9 +67,23 @@ export function useCatalogo(idLocal = 1) {
       }
     };
     cargar();
+    // El panel del local es otra pestaña: se refresca al volver a ella, cuando ella avisa
+    // (evento storage) y cada cierto tiempo, para ver altas, ediciones, retiros y agotados.
+    const alVolver = () => { if (document.visibilityState === 'visible') cargar(); };
+    const alAvisar = evento => { if (evento.key === CLAVE_AVISO) cargar(); };
+    const temporizador = setInterval(alVolver, REFRESCO_MS);
     window.addEventListener('focus', cargar);
     window.addEventListener('carta:cambio', cargar);
-    return () => { activo = false; window.removeEventListener('focus', cargar); window.removeEventListener('carta:cambio', cargar); };
+    window.addEventListener('storage', alAvisar);
+    document.addEventListener('visibilitychange', alVolver);
+    return () => {
+      activo = false;
+      clearInterval(temporizador);
+      window.removeEventListener('focus', cargar);
+      window.removeEventListener('carta:cambio', cargar);
+      window.removeEventListener('storage', alAvisar);
+      document.removeEventListener('visibilitychange', alVolver);
+    };
   }, [idLocal]);
   return catalogo;
 }

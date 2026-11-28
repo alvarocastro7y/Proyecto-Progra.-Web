@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { cambiarEstadoApi, mensajeApi } from './venueApi';
+import { cambiarEstadoApi, obtenerMiLocalApi, mensajeApi } from './venueApi';
+import { sincronizarPerfilVenue } from './perfilLocal';
 import {
   leerDemo,
   guardarDemo,
@@ -33,13 +34,8 @@ export const ESTADOS_LOCAL = [
   }
 ];
 
-// Estado inicial de cada local de demostración.
-const ESTADOS_INICIALES = {
-  1: 'abierto',
-  2: 'abierto',
-  3: 'abierto',
-  4: 'cerrado'
-};
+// Los estados llegan de la base (GET /api/v1/local/venues/me); ya no hay ids fijos.
+const ESTADOS_INICIALES = {};
 
 const CLAVE = 'campuspide.hu3.estadosLocales';
 const CLAVE_ANTERIOR = 'campuspide.estadoLocal';
@@ -55,7 +51,7 @@ function validarEstados(valor) {
     !Array.isArray(valor) &&
     Object.entries(valor).every(
       ([idLocal, estado]) =>
-        Object.hasOwn(ESTADOS_INICIALES, idLocal) &&
+        Number.isInteger(Number(idLocal)) &&
         estadoValido(estado)
     )
   );
@@ -125,7 +121,7 @@ export function useEstadoLocal(idLocal = 1) {
 
 // Cambia únicamente el estado del local indicado.
 export async function cambiarEstadoLocal(nuevoEstado, idLocal = 1) {
-  if (!Object.hasOwn(ESTADOS_INICIALES, idLocal)) return;
+  if (!Number.isInteger(Number(idLocal)) || Number(idLocal) <= 0) return;
   if (!estadoValido(nuevoEstado)) return;
   if (estados[idLocal] === nuevoEstado) return;
 
@@ -165,54 +161,34 @@ escucharDemo(CLAVE, valor => {
 });
 
 
-// Local seleccionado en el panel del encargado.
-const CLAVE_LOCAL_ACTIVO = 'campuspide.localActivo';
+// Local del encargado que inició sesión (viene de la base, no del navegador).
+let sesionLocal = { id: null, listo: false, error: '' };
 
-function cargarLocalActivo() {
-  try {
-    const id = Number(localStorage.getItem(CLAVE_LOCAL_ACTIVO));
+const subscribeSesion = subscribe;
+const getSesionLocal = () => sesionLocal;
+const getLocalActivo = () => sesionLocal.id;
 
-    return Object.hasOwn(ESTADOS_INICIALES, id) ? id : 1;
-  } catch {
-    return 1;
-  }
-}
-
-
-let localActivo = cargarLocalActivo();
-
-function getLocalActivo() {
-  return localActivo;
-}
-
-// Permite que distintos componentes consulten la misma selección.
+// Id del local del encargado (null mientras se carga).
 export function useLocalActivo() {
-  return useSyncExternalStore(
-    subscribe,
-    getLocalActivo,
-    getLocalActivo
-  );
+  return useSyncExternalStore(subscribeSesion, getLocalActivo, getLocalActivo);
 }
 
-// Cambia la selección y avisa a los componentes que la utilizan.
-export function cambiarLocalActivo(id) {
-  const idNumerico = Number(id);
-
-  if (!Object.hasOwn(ESTADOS_INICIALES, idNumerico)) return;
-  if (localActivo === idNumerico) return;
-
-  localActivo = idNumerico;
-
-  guardarDemo(CLAVE_LOCAL_ACTIVO, localActivo);
-  avisarCambios();
+// Estado de la carga del local: { id, listo, error }.
+export function useSesionLocal() {
+  return useSyncExternalStore(subscribeSesion, getSesionLocal, getSesionLocal);
 }
 
-// Sincroniza la selección entre pestañas.
-escucharDemo(CLAVE_LOCAL_ACTIVO, valor => {
-  const id = valor === null ? 1 : Number(valor);
-
-  if (!Object.hasOwn(ESTADOS_INICIALES, id)) return;
-
-  localActivo = id;
+// Pide a la API el local asociado a la sesión. La llama LocalLayout al abrir el panel.
+export async function cargarLocalActivo() {
+  sesionLocal = { id: null, listo: false, error: '' };
   avisarCambios();
-});
+  try {
+    const venue = await obtenerMiLocalApi();
+    sincronizarPerfilVenue(venue);
+    sincronizarEstadoVenue(venue);
+    sesionLocal = { id: Number(venue.id), listo: true, error: '' };
+  } catch (error) {
+    sesionLocal = { id: null, listo: false, error: mensajeApi(error) };
+  }
+  avisarCambios();
+}

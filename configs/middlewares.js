@@ -1,5 +1,6 @@
 // configs/middlewares.js
 import { buscarUsuarioPorId } from '../website/usuarios.js';
+import Venue from '../admin/models/venue.js';
 
 function noAutorizado(res, message) {
   return res.status(403).render('403', {
@@ -101,4 +102,22 @@ export function viewSession(req, res, next) {
   res.locals.session = req.session;
   res.locals.user = req.session?.user || null;
   next();
+}
+
+// Solo el encargado dueño del local (venues.user_id) puede usar las rutas /venues/:id del panel.
+// Responde 403 tanto si el local es de otro encargado como si no existe, para no revelar qué ids hay.
+export async function soloDuenoLocal(req, res, next) {
+  const id = Number(req.params.id);
+  const denegar = (status, message) => res.status(status).json({
+    success: false, message, data: null, error: message
+  });
+  if (!Number.isInteger(id) || id <= 0) return denegar(400, 'Identificador de local inválido.');
+  try {
+    const venue = await Venue.findOne({ where: { id, user_id: req.session.user.id }, attributes: ['id'] });
+    if (!venue) return denegar(403, 'No tienes acceso a este local.');
+    return next();
+  } catch (error) {
+    console.error(error);
+    return denegar(500, 'Error interno del servidor');
+  }
 }

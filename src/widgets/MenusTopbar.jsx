@@ -1,25 +1,14 @@
 // src/widgets/MenusTopbar.jsx
-import { usePerfilesLocales, cargarPerfilesApi } from '../data/perfilLocal';
-import { sincronizarEstadoVenue } from '../data/estadoLocal';
-import { mensajeApi } from '../data/venueApi';
+import { usePerfilesLocales } from '../data/perfilLocal';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ESTADOS_LOCAL, useEstadosLocales, useEstadoLocal, cambiarEstadoLocal, useLocalActivo, cambiarLocalActivo
+  ESTADOS_LOCAL, useEstadoLocal, cambiarEstadoLocal, useLocalActivo
        } from '../data/estadoLocal';
 
 // Misma ruta de cierre de sesión que usa el panel del comensal (enlace GET).
 const URL_LOGOUT = '/sign-out';
 const RUTA_PERFIL = '/local/perfil';
-
-// Datos de ejemplo: luego vendrán de la base de datos.
-const LOCALES = [
-  { id: 1, nombre: 'Cafetería Central' },
-  { id: 2, nombre: 'Sanguchería pabellón E' },
-  { id: 3, nombre: 'Café de Biblioteca' },
-  { id: 4, nombre: 'Juguería La Fuente' }
-];
-const CLAVE_LOCAL = 'campuspide.localActivo';
 
 // Cierra el menú con clic fuera o con Escape.
 function useMenu() {
@@ -36,77 +25,19 @@ function useMenu() {
   return { abierto, setAbierto, ref };
 }
 
+// El encargado solo administra su propio local (el que viene de su sesión),
+// así que ya no hay lista para cambiar de local: solo se muestra el nombre.
 export function SelectorLocal() {
-  const { abierto, setAbierto, ref } = useMenu();
-  const [carga, setCarga] = useState('Cargando locales…');
-  useEffect(() => {
-    cargarPerfilesApi().then(venues => {
-      venues.forEach(sincronizarEstadoVenue);
-      setCarga('');
-    }).catch(error => setCarga(`No se pudieron cargar los locales: ${mensajeApi(error)}`));
-  }, []);
-
   const localId = useLocalActivo();
-  const estados = useEstadosLocales();
   const perfiles = usePerfilesLocales();
-
-  const locales = LOCALES.map(local => ({
-    ...local,
-    nombre: perfiles[local.id]?.nombre ?? local.nombre
-  }));
-
-  const actual =
-    locales.find(local => local.id === localId) || locales[0];
-
-  const elegir = id => {
-    cambiarLocalActivo(id);
-    setAbierto(false);
-  };
-
-  if (carga) return <div className="tb-wrap" role="status">{carga}</div>;
+  const nombre = perfiles[localId]?.nombre || 'Mi local';
 
   return (
-    <div className="tb-wrap" ref={ref}>
-      <button
-        type="button"
-        className="selector"
-        aria-haspopup="menu"
-        aria-expanded={abierto}
-        onClick={() => setAbierto(!abierto)}>
+    <div className="tb-wrap">
+      <span className="selector" aria-label="Local actual">
         <span className="square"></span>
-        {actual.nombre}
-        <span className="caret"></span>
-      </button>
-
-      {abierto && (
-        <div className="tb-menu tb-menu-izq" role="menu">
-          {locales.map(local => {
-            const estado = estados[local.id];
-
-            const informacion =
-              ESTADOS_LOCAL.find(opcion => opcion.id === estado);
-
-            return (
-              <button
-                key={local.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={local.id === localId}
-                className={`tb-item ${
-                  local.id === localId ? 'sel' : ''
-                }`}
-                onClick={() => elegir(local.id)}>
-                <span className={`tb-punto ${estado}`} />
-
-                <span>
-                  <strong>{local.nombre}</strong>
-                  <small>{informacion?.texto || 'Cerrado'}</small>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+        {nombre}
+      </span>
     </div>
   );
 }

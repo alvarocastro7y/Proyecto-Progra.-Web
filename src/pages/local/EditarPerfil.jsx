@@ -70,7 +70,7 @@ function FormularioPerfil({ idLocal }) {
       form.descripcion.trim() === '' ? 'Escribe una descripción breve del local.'
       : form.descripcion.length > MAX_DESC ? `Máximo ${MAX_DESC} caracteres.` : '',
     correo: !REGEX_CORREO.test(form.correo.trim()) ? 'Ingresa un correo válido.' : '',
-    telefono: telefonoDigitos.length !== 9 ? 'El teléfono debe tener 9 dígitos.' : '',
+    telefono: !/^9\d{8}$/.test(telefonoDigitos) ? 'El teléfono debe tener 9 dígitos y empezar con 9.' : '',
   };
   const faltantes = Object.keys(errores).filter((c) => errores[c]).map((c) => ETIQUETAS[c]);
   const hayErrores = faltantes.length > 0;
@@ -161,7 +161,9 @@ function FormularioPerfil({ idLocal }) {
       if (archivoLogo.current) await subirLogoApi(idLocal, archivoLogo.current);
       navigate(rutaLocal('perfil'), { state: { guardado: true } });
     } catch (error) {
-      setErrorServidor(mensajeApi(error));
+      // El guardado son varias llamadas seguidas: si una falla, las anteriores ya se aplicaron.
+      setErrorServidor(`${mensajeApi(error)} Es posible que parte de los cambios sí se haya guardado; revisa el perfil antes de reintentar.`);
+      cargarPerfilApi(idLocal).catch(() => {});
     } finally {
       setGuardando(false);
     }

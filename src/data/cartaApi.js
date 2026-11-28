@@ -1,6 +1,7 @@
 // src/data/cartaApi.js
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import './avisoCambios';
 
 /* ---------- LECTURA ---------- */
 

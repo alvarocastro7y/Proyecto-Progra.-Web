@@ -12,11 +12,13 @@ const respond = (res, promise, message, status = 200) => promise.then(data =>
 });
 
 export const list = (_req, res) => respond(res, service.list(), 'Locales obtenidos.');
-export const find = (req, res) => respond(res, service.find(req.params.id), 'Local obtenido.');
-export const update = (req, res) => respond(res, service.update(req.params.id, req.body), 'Perfil actualizado.');
-export const setStatus = (req, res) => respond(res, service.setStatus(req.params.id, req.body.status), 'Estado actualizado.');
-export const replaceSchedules = (req, res) => respond(res, service.replaceSchedules(req.params.id, req.body.days), 'Horario actualizado.');
-export const addPhoto = (req, res) => respond(res, service.addPhoto(req.params.id, req.body.url), 'Fotografía agregada.', 201);
+export const find = (req, res) => respond(res, service.findPublic(req.params.id), 'Local obtenido.');
+export const findOwn = (req, res) => respond(res, service.findOwn(req.params.id), 'Local obtenido.');
+export const mine = (req, res) => respond(res, service.findByUser(req.session.user.id), 'Local obtenido.');
+export const update = (req, res) => respond(res, service.update(req.params.id, req.body ?? {}), 'Perfil actualizado.');
+export const setStatus = (req, res) => respond(res, service.setStatus(req.params.id, req.body?.status), 'Estado actualizado.');
+export const replaceSchedules = (req, res) => respond(res, service.replaceSchedules(req.params.id, req.body?.days), 'Horario actualizado.');
+export const addPhoto = (req, res) => respond(res, service.addPhoto(req.params.id, req.body?.url), 'Fotografía agregada.', 201);
 export const removePhoto = (req, res) => respond(res, service.removePhoto(req.params.id, req.params.photoId), 'Fotografía eliminada.');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 export const uploadImage = (req, res, next) => upload.single('foto')(req, res, error => {

@@ -3,13 +3,16 @@ import { Router } from 'express';
 import * as admins from '../controllers/admin_controllers.js';
 import * as locals from '../controllers/local_controllers.js';
 import * as comensales from '../controllers/comensal_controllers.js';
-import { requireAuth, soloLocal, soloRolAdmin, soloRolComensal } from '../../configs/middlewares.js';
+import { requireAuth, soloLocal, soloRolAdmin, soloRolComensal, soloDuenoLocal } from '../../configs/middlewares.js';
 import * as cartaApis from '../apis/carta_apis.js';
 import * as opcionesApis from '../apis/opciones_apis.js';
 import * as venueApis from '../apis/venue_apis.js';
 import * as resenasApis from '../apis/resenas_apis.js';
 
 const router = Router();
+
+// Los datos de la API cambian seguido (carta, estado del local): que el navegador no los guarde en caché.
+router.use('/api/v1', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
 // Todas las URL del panel cargan la entrada React local.jsx.
 router.get([
@@ -74,13 +77,15 @@ router.get('/admin', soloRolAdmin, admins.home);
 // Perfil, horario y estado del local. Las consultas públicas sirven al directorio del comensal.
 router.get('/api/v1/venues', venueApis.list);
 router.get('/api/v1/venues/:id', venueApis.find);
-router.put('/api/v1/local/venues/:id', requireAuth, soloLocal, venueApis.update);
-router.put('/api/v1/local/venues/:id/status', requireAuth, soloLocal, venueApis.setStatus);
-router.put('/api/v1/local/venues/:id/schedules', requireAuth, soloLocal, venueApis.replaceSchedules);
-router.post('/api/v1/local/venues/:id/photos', requireAuth, soloLocal, venueApis.addPhoto);
-router.post('/api/v1/local/venues/:id/photos/upload', requireAuth, soloLocal, venueApis.uploadImage, venueApis.uploadPhoto);
-router.put('/api/v1/local/venues/:id/logo', requireAuth, soloLocal, venueApis.uploadImage, venueApis.uploadLogo);
-router.delete('/api/v1/local/venues/:id/photos/:photoId', requireAuth, soloLocal, venueApis.removePhoto);
-router.get('/api/v1/local/venues/:id/reviews', requireAuth, soloLocal, resenasApis.listByVenue);
+router.get('/api/v1/local/venues/me', requireAuth, soloLocal, venueApis.mine);
+router.get('/api/v1/local/venues/:id', requireAuth, soloLocal, soloDuenoLocal, venueApis.findOwn);
+router.put('/api/v1/local/venues/:id', requireAuth, soloLocal, soloDuenoLocal, venueApis.update);
+router.put('/api/v1/local/venues/:id/status', requireAuth, soloLocal, soloDuenoLocal, venueApis.setStatus);
+router.put('/api/v1/local/venues/:id/schedules', requireAuth, soloLocal, soloDuenoLocal, venueApis.replaceSchedules);
+router.post('/api/v1/local/venues/:id/photos', requireAuth, soloLocal, soloDuenoLocal, venueApis.addPhoto);
+router.post('/api/v1/local/venues/:id/photos/upload', requireAuth, soloLocal, soloDuenoLocal, venueApis.uploadImage, venueApis.uploadPhoto);
+router.put('/api/v1/local/venues/:id/logo', requireAuth, soloLocal, soloDuenoLocal, venueApis.uploadImage, venueApis.uploadLogo);
+router.delete('/api/v1/local/venues/:id/photos/:photoId', requireAuth, soloLocal, soloDuenoLocal, venueApis.removePhoto);
+router.get('/api/v1/local/venues/:id/reviews', requireAuth, soloLocal, soloDuenoLocal, resenasApis.listByVenue);
 
 export default router;

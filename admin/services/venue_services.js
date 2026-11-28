@@ -6,7 +6,9 @@ import crypto from 'crypto';
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const idValido = id => Number.isInteger(Number(id)) && Number(id) > 0;
 const required = value => typeof value === 'string' && value.trim().length > 0;
-const statuses = { abierto: 1, suspendido: 2, cerrado: 3 };
+// Nombres de la tabla venue_statuses (el id se busca en la base, no está fijo en el código).
+const ESTADOS = ['abierto', 'suspendido', 'cerrado'];
+const DIRECTORIO_IMAGENES = '/assets/img/venues/';
 
 const assertId = id => { if (!idValido(id)) fail(400, 'Identificador de local inválido.'); };
 const requireVenue = async id => {
@@ -16,11 +18,35 @@ const requireVenue = async id => {
   return venue;
 };
 
-export const list = () => repo.list();
-export const find = requireVenue;
+// Vista pública (comensal y visitante): sin RUC ni el usuario dueño.
+const publico = venue => {
+  const datos = venue.toJSON();
+  delete datos.ruc;
+  delete datos.user_id;
+  return datos;
+};
+
+// Borra del disco solo imágenes subidas por el encargado (nunca las de /assets/img/ del proyecto).
+const borrarImagen = async url => {
+  if (typeof url !== 'string' || !url.startsWith(DIRECTORIO_IMAGENES) || url.includes('..')) return;
+  try { await fs.unlink(path.join(process.cwd(), 'public', url.slice(1))); }
+  catch { /* el archivo ya no existe: no es un error */ }
+};
+
+export const list = async () => (await repo.list()).map(publico);
+export const find = requireVenue;                                   // uso interno (datos completos)
+export const findPublic = async id => publico(await requireVenue(id));
+export const findOwn = requireVenue;                                // el middleware soloDuenoLocal ya validó al dueño
+
+export const findByUser = async userId => {
+  const venue = await repo.findByUser(userId);
+  if (!venue) fail(404, 'Tu cuenta no tiene un local asociado.');
+  return venue;
+};
 
 export const update = async (id, body) => {
   await requireVenue(id);
+  body = body && typeof body === 'object' ? body : {};
   const fields = {
     business_name: [60, true], email: [45, false], phone: [15, false],
     description: [1000, false], campus_location: [100, true],
@@ -33,16 +59,20 @@ export const update = async (id, body) => {
     values[key] = body[key].trim() || null;
   }
   if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) fail(400, 'Correo inválido.');
-  if (values.phone && !/^\d{9,15}$/.test(values.phone.replace(/\s/g, ''))) fail(400, 'Teléfono inválido.');
+  if (values.phone) values.phone = values.phone.replace(/\s/g, '');
+  // Misma regla que el registro y el formulario: 9 dígitos que empiezan con 9.
+  if (values.phone && !/^9\d{8}$/.test(values.phone)) fail(400, 'Teléfono inválido: debe tener 9 dígitos y empezar con 9.');
   if (!Object.keys(values).length) fail(400, 'No hay cambios para guardar.');
   return repo.update(id, values);
 };
 
 export const setStatus = async (id, value) => {
   await requireVenue(id);
-  const statusId = statuses[String(value).toLowerCase()];
-  if (!statusId) fail(400, 'Estado inválido.');
-  return repo.setStatus(id, statusId);
+  const nombre = String(value ?? '').toLowerCase();
+  if (!ESTADOS.includes(nombre)) fail(400, 'Estado inválido.');
+  const estado = await repo.findStatusByName(nombre);
+  if (!estado) fail(500, 'El catálogo de estados del local está incompleto.');
+  return repo.setStatus(id, estado.id);
 };
 
 export const replaceSchedules = async (id, days) => {
@@ -51,6 +81,7 @@ export const replaceSchedules = async (id, days) => {
   const seen = new Set();
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const normalized = days.map(day => {
+    if (!day || typeof day !== 'object') fail(400, 'Días de horario inválidos o repetidos.');
     const weekday = Number(day.weekday);
     if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7 || seen.has(weekday))
       fail(400, 'Días de horario inválidos o repetidos.');
@@ -66,7 +97,7 @@ export const replaceSchedules = async (id, days) => {
 export const addPhoto = async (id, url) => {
   const venue = await requireVenue(id);
   if (venue.photos.length >= 4) fail(409, 'El local ya tiene cuatro fotografías.');
-  if (typeof url !== 'string' || !/^\/assets\/img\/[\w./-]+$/.test(url) || url.length > 100)
+  if (typeof url !== 'string' || !/^\/assets\/img\/[\w./-]+$/.test(url) || url.includes('..') || url.length > 100)
     fail(400, 'Ruta de fotografía inválida.');
   return repo.addPhoto(id, url);
 };
@@ -79,7 +110,7 @@ const saveImage = async file => {
   const directory = path.join(process.cwd(), 'public', 'assets', 'img', 'venues');
   await fs.mkdir(directory, { recursive: true });
   await fs.writeFile(path.join(directory, name), file.buffer);
-  return `/assets/img/venues/${name}`;
+  return `${DIRECTORIO_IMAGENES}${name}`;
 };
 
 export const uploadPhoto = async (id, file) => {
@@ -87,18 +118,25 @@ export const uploadPhoto = async (id, file) => {
   if (venue.photos.length >= 4) fail(409, 'El local ya tiene cuatro fotografías.');
   const url = await saveImage(file);
   try { return await repo.addPhoto(id, url); }
-  catch (error) { await fs.unlink(path.join(process.cwd(), 'public', url.slice(1))); throw error; }
+  catch (error) { await borrarImagen(url); throw error; }
 };
 
 export const uploadLogo = async (id, file) => {
-  await requireVenue(id);
+  const venue = await requireVenue(id);
+  const anterior = venue.logo_url;
   const url = await saveImage(file);
-  try { return await repo.update(id, { logo_url: url }); }
-  catch (error) { await fs.unlink(path.join(process.cwd(), 'public', url.slice(1))); throw error; }
+  let actualizado;
+  try { actualizado = await repo.update(id, { logo_url: url }); }
+  catch (error) { await borrarImagen(url); throw error; }
+  await borrarImagen(anterior);                       // el logotipo reemplazado ya no se usa
+  return actualizado;
 };
 
 export const removePhoto = async (id, photoId) => {
   await requireVenue(id);
   if (!idValido(photoId)) fail(400, 'Identificador de fotografía inválido.');
-  if (!await repo.removePhoto(id, photoId)) fail(404, 'Fotografía no encontrada.');
+  const foto = await repo.findPhoto(id, photoId);
+  if (!foto) fail(404, 'Fotografía no encontrada.');
+  await repo.removePhoto(id, photoId);
+  await borrarImagen(foto.url);                       // no dejar archivos huérfanos en el disco
 };
