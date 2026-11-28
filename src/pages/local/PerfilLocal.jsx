@@ -35,7 +35,7 @@ useEffect(() => {
                   <h1 className="page-title">Perfil del local</h1>
                 </div>
                 
-                <button className="btn-edit" onClick={() => navigate(rutaLocal('editar'))}>
+                <button type="button" className="btn-edit" onClick={() => navigate(rutaLocal('editar'))}>
                   Editar perfil
                 </button>
               </div>

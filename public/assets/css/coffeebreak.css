@@ -181,13 +181,14 @@ h1, h2, h3, h4, h5, h6, .cb-title { font-family: 'Poppins', sans-serif; font-wei
 
 .cb-login-left {
   background: var(--cb-primary-soft);
-  display: flex; align-items: center;
+  display: flex; align-items: center; justify-content: center;
   padding: 48px 24px;
 }
 .cb-login-copy { width: 100%; max-width: 460px; }
 .cb-login-copy h1 { font-size: clamp(1.75rem, 3vw, 2.25rem); line-height: 1.15; margin-bottom: 12px; }
 .cb-login-copy p { color: var(--cb-muted); margin-bottom: 20px; }
-.cb-login-img { height: 190px; border-radius: 16px; border: 1px solid var(--cb-border); }
+/* La foto cuadrada se recorta dentro de una portada amplia sin deformarse. */
+.cb-login-img { width: 100%; aspect-ratio: 3 / 2; border-radius: 16px; border: 1px solid var(--cb-border); }
 
 .cb-login-right {
   background: var(--cb-bg);

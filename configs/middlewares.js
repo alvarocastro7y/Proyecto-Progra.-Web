@@ -1,6 +1,7 @@
 // configs/middlewares.js
 import { buscarUsuarioPorId } from '../website/usuarios.js';
-import Venue from '../admin/models/venue.js';
+import { findSessionUser } from '../website/auth_repository.js';
+import { canManage } from '../admin/repositories/venue_repositories.js';
 
 function noAutorizado(res, message) {
   return res.status(403).render('403', {
@@ -30,15 +31,32 @@ export function notFoundHandler(req, res) {
   });
 }
 
-export function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next) {
   const isAuthenticated = req.session && req.session.user && req.session.user.id;
 
   if (isAuthenticated) {
-    // Si cambió su contraseña en otra sesión (o la cuenta ya no existe), esta sesión deja de valer
-    const usuario = buscarUsuarioPorId(req.session.user.id);
-    const sesionVigente = usuario && (usuario.versionSesion || 0) === (req.session.versionSesion || 0);
+    // Las cuentas nuevas viven en SQL; las cuentas de demostración conservan
+    // el almacén de HU-1. Ambos orígenes invalidan sesiones tras un bloqueo.
+    let sesionVigente = false;
+    try {
+      if (req.session.user.source === 'database') {
+        const usuario = await findSessionUser(req.session.user.id);
+        sesionVigente = Boolean(usuario && !usuario.is_blocked &&
+          Number(usuario.session_version || 0) === Number(req.session.versionSesion || 0) &&
+          usuario.profile === req.session.role);
+      } else {
+        const usuario = buscarUsuarioPorId(req.session.user.id);
+        sesionVigente = Boolean(usuario && (usuario.versionSesion || 0) === (req.session.versionSesion || 0) &&
+          usuario.estado !== 'bloqueado' && !usuario.bloqueado && usuario.estado !== 'rechazado');
+      }
+    } catch (error) {
+      console.error('[auth] No se pudo verificar la sesión:', error);
+      return res.status(503).send('No se pudo verificar la sesión. Inténtalo de nuevo más tarde.');
+    }
     if (!sesionVigente) {
-      return req.session.destroy(() => res.redirect('/login'));
+      return req.session.destroy(() => req.path.startsWith('/api/')
+        ? res.status(403).json({ success: false, message: 'Sesión vencida.', data: null, error: 'Sesión vencida.' })
+        : res.redirect('/login'));
     }
     return next();
   }
@@ -63,7 +81,8 @@ export function redirecionarSiLogueado(req, res, next) {
   const isAuthenticated = req.session && req.session.username && req.session.role;
 
   if (isAuthenticated) {
-    return res.redirect(`/${req.session.role}`);
+    const ruta = { administrador: '/admin', local: '/local', comensal: '/comensal/locales' }[req.session.role];
+    return res.redirect(ruta || '/');
   }
 
   next();
@@ -71,23 +90,50 @@ export function redirecionarSiLogueado(req, res, next) {
 
 export function soloRolComensal(req, res, next) {
   if (req.session.role !== 'comensal') {
-    return noAutorizado(res, 'Debes tener una cuenta para entrar');
+    return noAutorizado(res, req.session.role
+      ? 'Has iniciado sesión con otro rol. Para ver el carrito, cierra sesión e ingresa con una cuenta de comensal.'
+      : 'Debes iniciar sesión con una cuenta de comensal para entrar.');
   }
   next();
 }
 
 export function soloLocal(req, res, next) {
   if (req.session.role !== 'local') {
+    // Una pestaña del panel puede quedar abierta después de iniciar sesión
+    // con otra cuenta en el mismo navegador. La API debe explicar el 403.
+    if (req.path.startsWith('/api/')) {
+      return res.status(403).json({
+        success: false,
+        message: 'Esta sesión no es de encargado. Cierra sesión e inicia nuevamente con tu cuenta de local.',
+        data: null,
+        error: 'ROLE_LOCAL_REQUIRED'
+      });
+    }
     return noAutorizado(res, 'Debes tener cuenta de encargado para entrar');
   }
   next();
 }
 
-export function soloRolAdmin(req, res, next) {
-  if (req.session.role !== 'administrador') {
+export async function soloRolAdmin(req, res, next) {
+  if (req.session?.role !== 'administrador' || !req.session.user?.id)
     return noAutorizado(res, 'Debes ser administrador para entrar');
+  try {
+    if (req.session.user.source === 'database') {
+      const usuario = await findSessionUser(req.session.user.id);
+      if (!usuario || usuario.profile !== 'administrador' || usuario.is_blocked ||
+          Number(usuario.session_version || 0) !== Number(req.session.versionSesion || 0))
+        return noAutorizado(res, 'Debes ser administrador para entrar');
+    } else {
+      const usuario = buscarUsuarioPorId(req.session.user.id);
+      if (!usuario || usuario.rol !== 'administrador' || usuario.estado === 'bloqueado' ||
+          usuario.bloqueado || (usuario.versionSesion || 0) !== (req.session.versionSesion || 0))
+        return noAutorizado(res, 'Debes ser administrador para entrar');
+    }
+    return next();
+  } catch (error) {
+    console.error('[admin auth]', error);
+    return res.status(503).send('No se pudo verificar la cuenta administradora.');
   }
-  next();
 }
 
 // Mensaje flash de éxito disponible en las vistas (ej. login.ejs)
@@ -104,8 +150,8 @@ export function viewSession(req, res, next) {
   next();
 }
 
-// Solo el encargado dueño del local (venues.user_id) puede usar las rutas /venues/:id del panel.
-// Responde 403 tanto si el local es de otro encargado como si no existe, para no revelar qué ids hay.
+// El encargado puede cambiar solo locales propios o asignados a su cuenta.
+// El mismo 403 cubre locales ajenos e inexistentes para no revelar identificadores.
 export async function soloDuenoLocal(req, res, next) {
   const id = Number(req.params.id);
   const denegar = (status, message) => res.status(status).json({
@@ -113,8 +159,7 @@ export async function soloDuenoLocal(req, res, next) {
   });
   if (!Number.isInteger(id) || id <= 0) return denegar(400, 'Identificador de local inválido.');
   try {
-    const venue = await Venue.findOne({ where: { id, user_id: req.session.user.id }, attributes: ['id'] });
-    if (!venue) return denegar(403, 'No tienes acceso a este local.');
+    if (!(await canManage(req.session.user.id, id))) return denegar(403, 'No tienes acceso a este local.');
     return next();
   } catch (error) {
     console.error(error);

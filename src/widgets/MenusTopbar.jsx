@@ -3,12 +3,14 @@ import { usePerfilesLocales } from '../data/perfilLocal';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ESTADOS_LOCAL, useEstadoLocal, cambiarEstadoLocal, useLocalActivo
+  ESTADOS_LOCAL, useEstadoLocal, useEstadosLocales, cambiarEstadoLocal, useLocalActivo,
+  useSesionLocal, cambiarLocalActivo
        } from '../data/estadoLocal';
 
 // Misma ruta de cierre de sesión que usa el panel del comensal (enlace GET).
 const URL_LOGOUT = '/sign-out';
 const RUTA_PERFIL = '/local/perfil';
+const RUTA_EDITAR_PERFIL = '/local/perfil/editar';
 
 // Cierra el menú con clic fuera o con Escape.
 function useMenu() {
@@ -25,19 +27,47 @@ function useMenu() {
   return { abierto, setAbierto, ref };
 }
 
-// El encargado solo administra su propio local (el que viene de su sesión),
-// así que ya no hay lista para cambiar de local: solo se muestra el nombre.
+// El encargado elige entre los locales que le asignó el servidor.
 export function SelectorLocal() {
+  const { abierto, setAbierto, ref } = useMenu();
+  const navigate = useNavigate();
   const localId = useLocalActivo();
+  const sesion = useSesionLocal();
+  const estados = useEstadosLocales();
   const perfiles = usePerfilesLocales();
   const nombre = perfiles[localId]?.nombre || 'Mi local';
+  const logo = perfiles[localId]?.logo;
+
+  const elegir = id => {
+    cambiarLocalActivo(id);
+    setAbierto(false);
+    navigate(RUTA_PERFIL);
+  };
 
   return (
-    <div className="tb-wrap">
-      <span className="selector" aria-label="Local actual">
-        <span className="square"></span>
+    <div className="tb-wrap" ref={ref}>
+      <button type="button" className="selector" aria-label="Elegir local"
+        aria-haspopup="menu" aria-expanded={abierto}
+        onClick={() => setAbierto(!abierto)}>
+        {logo ? <img className="square" src={logo} alt="" /> : <span className="square" />}
         {nombre}
-      </span>
+        <span className="caret"></span>
+      </button>
+      {abierto && <div className="tb-menu tb-menu-izq" role="menu">
+        {sesion.locales.map(local => {
+          const id = Number(local.id);
+          const estado = estados[id] || 'cerrado';
+          const estadoTexto = ESTADOS_LOCAL.find(item => item.id === estado)?.texto || 'Cerrado';
+          return <button key={id} type="button" role="menuitemradio"
+            aria-checked={id === localId} className={`tb-item ${id === localId ? 'sel' : ''}`}
+            onClick={() => elegir(id)}>
+            {perfiles[id]?.logo
+              ? <img className="tb-miniatura" src={perfiles[id].logo} alt="" />
+              : <span className={`tb-punto ${estado}`} />}
+            <span><strong>{perfiles[id]?.nombre || local.business_name}</strong><small>{estadoTexto}</small></span>
+          </button>;
+        })}
+      </div>}
     </div>
   );
 }
@@ -88,9 +118,9 @@ export function MenuUsuario() {
         <span className="avatar">CC</span>Encargado<span className="caret" />
       </button>
       {abierto && (
-        <div className="tb-menu" role="menu">
-          <button type="button" role="menuitem" className="tb-item" onClick={() => { setAbierto(false); navigate(RUTA_PERFIL); }}>
-            <span><strong>Perfil del local</strong></span>
+        <div className="tb-menu tb-menu-usuario" role="menu">
+          <button type="button" role="menuitem" className="tb-item" onClick={() => { setAbierto(false); navigate(RUTA_EDITAR_PERFIL); }}>
+            <span><strong>Editar perfil del local</strong></span>
           </button>
           <button type="button" role="menuitem" className="tb-item peligro" onClick={cerrarSesion}>
             <span><strong>Cerrar sesión</strong></span>

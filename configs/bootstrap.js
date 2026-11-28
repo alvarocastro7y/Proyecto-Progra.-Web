@@ -13,6 +13,7 @@ import crypto from 'crypto';
 
 import websiteRoutes from '../website/routes.js';
 import adminRoutes from '../admin/configs/routes.js';
+import adminApiRoutes from '../admin/configs/admin_routes.js';
 import { notFoundHandler, viewFlash, viewSession } from './middlewares.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -135,6 +136,7 @@ export default function bootstrap(app) {
   // Rutas Web
   app.use('/', websiteRoutes);
   app.use('/', adminRoutes);
+  app.use('/api/v1/admin', adminApiRoutes);
   // Para SPA de React - Redirigir todas las rutas no encontradas al index.html
   /*
   app.get('/*', (req, res, next) => {

@@ -12,8 +12,12 @@ export default function CartaLocal({ publico = false }) {
   if (cargando) return <div className="hu3-contenedor" role="status">Cargando carta…</div>;
   if (error) return <div className="hu3-contenedor hu3-error" role="alert">No se pudo cargar la carta: {error}</div>;
   if (!local) return <div className="hu3-contenedor"><EstadoVacioCatalogo titulo="Local no encontrado"><Link to={publico ? '/locales' : '/comensal/locales'}>Volver a los locales</Link></EstadoVacioCatalogo></div>;
+  const carta = productos.filter(producto => producto.idLocal === local.id && !producto.retirado);
+  const categoriasCarta = categorias.filter(item => carta.some(producto => producto.categoria === item.id));
   const busqueda = params.get('q') || '';
-  const categoria = params.get('categoria') || '';
+  const categoriaParam = params.get('categoria') || '';
+  // La URL guarda texto y la API devuelve ids numéricos. Ignora ids de otro local.
+  const categoria = categoriasCarta.some(item => String(item.id) === categoriaParam) ? categoriaParam : '';
   const disponibilidad = params.get('disponibilidad') || 'todas';
   const min = params.get('min') || '';
   const max = params.get('max') || '';
@@ -23,15 +27,14 @@ export default function CartaLocal({ publico = false }) {
     if (valor) siguiente.set(clave, valor); else siguiente.delete(clave);
     return siguiente;
   }, { replace: true });
-  const carta = productos.filter(producto => producto.idLocal === local.id && !producto.retirado);
-  const visibles = carta.filter(producto => !rangoInvalido && (!categoria || producto.categoria === categoria) && normalizar(`${producto.nombre} ${producto.descripcion}`).includes(normalizar(busqueda)) && (min === '' || producto.precio >= Number(min)) && (max === '' || producto.precio <= Number(max)) && (disponibilidad === 'todas' || (disponibilidad === 'disponibles' ? producto.disponible : !producto.disponible)));
+  const visibles = carta.filter(producto => !rangoInvalido && (!categoria || String(producto.categoria) === categoria) && normalizar(`${producto.nombre} ${producto.descripcion}`).includes(normalizar(busqueda)) && (min === '' || producto.precio >= Number(min)) && (max === '' || producto.precio <= Number(max)) && (disponibilidad === 'todas' || (disponibilidad === 'disponibles' ? producto.disponible : !producto.disponible)));
   return <section className="hu3-contenedor">
     <div className="hu3-miga"><Link to={publico ? '/locales' : '/comensal/locales'}>Locales</Link> › {local.nombre}</div>
     <div className="hu3-titulo"><div><h1>{local.nombre}</h1><p>{local.ubicacion} · {local.apertura} a {local.cierre} · {local.preparacion} min</p></div>{!publico && <Link className="hu3-btn secundario" to="/comensal/carrito">Ver carrito</Link>}</div>
     {!franjasRecojo(local).length && <div className="hu3-alerta" role="status">Puedes consultar la carta, pero ahora no hay horas de recojo disponibles. Atención: {local.sinHorarioHoy ? 'sin atención hoy' : `${local.apertura} a ${local.cierre}`}.</div>}
     <div className="hu3-categorias" role="group" aria-label="Categorías">
       <button className={!categoria ? 'seleccionada' : ''} type="button" onClick={() => cambiar('categoria', '')}>Todas</button>
-      {categorias.filter(item => carta.some(p => p.categoria === item.id)).map(item => <button key={item.id} className={categoria === item.id ? 'seleccionada' : ''} type="button" onClick={() => cambiar('categoria', item.id)}>{item.nombre}</button>)}
+      {categoriasCarta.map(item => <button key={item.id} className={categoria === String(item.id) ? 'seleccionada' : ''} type="button" onClick={() => cambiar('categoria', item.id)}>{item.nombre}</button>)}
     </div>
     <div className="hu3-filtros">
       <label className="hu3-crecer">Buscar producto<input type="search" value={busqueda} placeholder="Nombre o descripción" onChange={e => cambiar('q', e.target.value)} /></label>

@@ -8,6 +8,7 @@ export const obtenerLocalesApi = async () => (await axios.get('/api/v1/venues'))
 export const obtenerLocalPublicoApi = async id => (await axios.get(`/api/v1/venues/${id}`)).data.data;
 // Panel del encargado: datos completos de su propio local.
 export const obtenerMiLocalApi = async () => (await axios.get(`${base}/me`)).data.data;
+export const obtenerMisLocalesApi = async () => (await axios.get(base)).data.data;
 export const obtenerLocalApi = async id => (await axios.get(`${base}/${id}`)).data.data;
 export const actualizarLocalApi = async (id, datos) => (await axios.put(`${base}/${id}`, datos)).data.data;
 export const cambiarEstadoApi = async (id, status) => (await axios.put(`${base}/${id}/status`, { status })).data.data;

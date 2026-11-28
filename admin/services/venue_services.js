@@ -39,10 +39,12 @@ export const findPublic = async id => publico(await requireVenue(id));
 export const findOwn = requireVenue;                                // el middleware soloDuenoLocal ya validó al dueño
 
 export const findByUser = async userId => {
-  const venue = await repo.findByUser(userId);
+  const venue = (await repo.listManageableByUser(userId))[0];
   if (!venue) fail(404, 'Tu cuenta no tiene un local asociado.');
   return venue;
 };
+
+export const listManageableByUser = async userId => repo.listManageableByUser(userId);
 
 export const update = async (id, body) => {
   await requireVenue(id);
