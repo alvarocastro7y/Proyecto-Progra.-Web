@@ -15,6 +15,7 @@ import EntregaCodigo from '../../pages/local/EntregaCodigo';
 import ResumenDia from '../../pages/local/ResumenDia';
 import OpcionesAgregados from '../../pages/local/OpcionesAgregados';
 import AgotadosDelDia from '../../pages/local/AgotadosDelDia';
+import ResenasLocal from '../../pages/local/ResenasLocal';
 import { RUTAS } from '../../data/pedidosTienda';
 import { SECCIONES_LOCAL } from '../../routes/localRoutes';
 import './local.css';
@@ -23,7 +24,7 @@ const PREFIJO = '/local/';
 const rel = (ruta) => ruta.slice(PREFIJO.length);
 
 const RUTAS_PROPIAS = [
-  'perfil', 'perfil/editar', 'horario', 'carta', 'carta/nuevo', 'opciones', 'agotados',
+  'perfil', 'perfil/editar', 'horario', 'carta', 'carta/nuevo', 'opciones', 'agotados', 'resenas',
   rel(RUTAS.bandeja), rel(RUTAS.entrega), rel(RUTAS.resumen),
 ]; 
 
@@ -53,6 +54,7 @@ function App() {
           <Route path="carta/:id/editar" element={<NuevoProducto />} />
           <Route path="opciones" element={<OpcionesAgregados />} />
           <Route path="agotados" element={<AgotadosDelDia />} />
+          <Route path="resenas" element={<ResenasLocal />} />
           <Route path={rel(RUTAS.bandeja)} element={<Bandeja />} />
           <Route path={`${rel(RUTAS.bandeja)}/:codigo`} element={<DetallePedido />} />
           <Route path={rel(RUTAS.entrega)} element={<EntregaCodigo />} />

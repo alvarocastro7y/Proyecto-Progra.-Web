@@ -7,6 +7,7 @@ export const obtenerLocalApi = async id => (await axios.get(`/api/v1/venues/${id
 export const actualizarLocalApi = async (id, datos) => (await axios.put(`${base}/${id}`, datos)).data.data;
 export const cambiarEstadoApi = async (id, status) => (await axios.put(`${base}/${id}/status`, { status })).data.data;
 export const guardarHorarioApi = async (id, days) => (await axios.put(`${base}/${id}/schedules`, { days })).data.data;
+export const obtenerResenasApi = async id => (await axios.get(`${base}/${id}/reviews`)).data.data;
 export const quitarFotoApi = async (id, fotoId) => (await axios.delete(`${base}/${id}/photos/${fotoId}`)).data;
 
 const subir = async (ruta, archivo) => {

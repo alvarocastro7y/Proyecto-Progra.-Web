@@ -7,6 +7,7 @@ import { requireAuth, soloLocal, soloRolAdmin, soloRolComensal } from '../../con
 import * as cartaApis from '../apis/carta_apis.js';
 import * as opcionesApis from '../apis/opciones_apis.js';
 import * as venueApis from '../apis/venue_apis.js';
+import * as resenasApis from '../apis/resenas_apis.js';
 
 const router = Router();
 
@@ -80,5 +81,6 @@ router.post('/api/v1/local/venues/:id/photos', requireAuth, soloLocal, venueApis
 router.post('/api/v1/local/venues/:id/photos/upload', requireAuth, soloLocal, venueApis.uploadImage, venueApis.uploadPhoto);
 router.put('/api/v1/local/venues/:id/logo', requireAuth, soloLocal, venueApis.uploadImage, venueApis.uploadLogo);
 router.delete('/api/v1/local/venues/:id/photos/:photoId', requireAuth, soloLocal, venueApis.removePhoto);
+router.get('/api/v1/local/venues/:id/reviews', requireAuth, soloLocal, resenasApis.listByVenue);
 
 export default router;

@@ -36,3 +36,11 @@ Venue.hasMany(Category, { foreignKey: 'venue_id', as: 'categories' });
 Category.belongsTo(Venue, { foreignKey: 'venue_id', as: 'venue' });
 
 export { Venue, VenuePhoto, VenueSchedule, VenueStatus };
+
+import Diner from './diner.js';
+import VenueReview from './venue_review.js';
+Venue.hasMany(VenueReview, { foreignKey: 'venue_id', as: 'reviews' });
+VenueReview.belongsTo(Venue, { foreignKey: 'venue_id', as: 'venue' });
+Diner.hasMany(VenueReview, { foreignKey: 'diner_id', as: 'venueReviews' });
+VenueReview.belongsTo(Diner, { foreignKey: 'diner_id', as: 'diner' });
+export { Diner, VenueReview };
