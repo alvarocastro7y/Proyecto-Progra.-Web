@@ -5,6 +5,13 @@ import { EstadoVacioCatalogo, rutaCarta } from '../../widgets/Catalogo';
 
 export const normalizar = texto => String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
+// Portadas del directorio: muestran el espacio físico sin cambiar fotos de carta ni perfil.
+const PORTADAS_DIRECTORIO = {
+  2: '/assets/img/local-sangucheria-v2.png',
+  3: '/assets/img/local-biblioteca-v2.png',
+  4: '/assets/img/local-jugueria-v2.png',
+};
+
 export default function ListadoLocales({ publico = false }) {
   const { locales, productos, cargando, error } = useCatalogo();
   const [params, setParams] = useSearchParams();
@@ -16,9 +23,10 @@ export default function ListadoLocales({ publico = false }) {
     return siguiente;
   }, { replace: true });
   const visibles = locales.filter(local => {
-    const abierto = franjasRecojo(local).length > 0;
     const coincide = normalizar(`${local.nombre} ${local.ubicacion}`).includes(normalizar(busqueda)) || productos.some(producto => producto.idLocal === local.id && !producto.retirado && normalizar(producto.nombre).includes(normalizar(busqueda)));
-    return (todos || abierto) && coincide;
+    // El estado elegido por el encargado controla la visibilidad principal.
+    // El horario solo controla la posibilidad de hacer pedidos.
+    return (todos || local.estado === 'abierto') && coincide;
   });
   return <section className="hu3-contenedor">
     <div className="hu3-miga">{publico ? 'Inicio' : 'Comensal'} › Locales</div>
@@ -30,16 +38,20 @@ export default function ListadoLocales({ publico = false }) {
     {cargando && <p className="hu3-resultados" role="status">Cargando locales…</p>}
     {error && <p className="hu3-error" role="alert">No se pudo cargar el catálogo: {error}</p>}
     {!cargando && !error && <p className="hu3-resultados" role="status">{visibles.length} {visibles.length === 1 ? 'local encontrado' : 'locales encontrados'}</p>}
-    {!cargando && !error && (!visibles.length ? <EstadoVacioCatalogo titulo={busqueda ? 'No encontramos locales' : 'No hay locales disponibles ahora'}><p>{busqueda ? 'Prueba otro nombre o incluye los locales cerrados.' : 'Puede que hayan terminado su horario de atención. Revisa sus horarios para volver cuando abran.'}</p><button type="button" className="hu3-btn secundario" onClick={() => setParams({ todos: '1' })}>Ver todos los locales</button></EstadoVacioCatalogo> : <div className="hu3-grid-locales">
+    {!cargando && !error && (!visibles.length ? <EstadoVacioCatalogo titulo={busqueda ? 'No encontramos locales' : 'No hay locales abiertos'}><p>{busqueda ? 'Prueba otro nombre o incluye los locales cerrados.' : 'Puedes revisar las cartas de los locales cerrados o suspendidos.'}</p><button type="button" className="hu3-btn secundario" onClick={() => setParams({ todos: '1' })}>Ver todos los locales</button></EstadoVacioCatalogo> : <div className="hu3-grid-locales">
       {visibles.map(local => {
         const abierto = franjasRecojo(local).length > 0;
+        const estadoVisible = local.estado === 'suspendido' ? 'Pedidos suspendidos'
+          : local.estado === 'cerrado' ? 'Cerrado'
+            : abierto ? 'Abierto · recibe pedidos'
+              : local.sinHorarioHoy ? 'Abierto · sin atención hoy' : 'Abierto · fuera de horario';
         return <article className="hu3-local" key={local.id}>
-          <img src={local.imagen} alt={local.nombre} />
+          <img src={PORTADAS_DIRECTORIO[local.id] || local.imagen} alt={`Espacio de ${local.nombre}`} />
           <div className="hu3-local-info">
-            <span className={`hu3-badge ${abierto ? '' : 'cerrado'}`}>{abierto ? 'Recibe pedidos' : local.estado === 'suspendido' ? 'Pedidos suspendidos' : local.estado === 'cerrado' ? 'Cerrado' : 'Sin horas de recojo'}</span>
+            <span className={`hu3-badge ${abierto ? '' : 'cerrado'}`}>{estadoVisible}</span>
             <h2><Link to={rutaCarta(local.id, publico)}>{local.nombre}</Link></h2>
             <p>{local.ubicacion}</p>
-            <p>{local.sinHorarioHoy ? 'Sin atención hoy' : `${local.apertura} a ${local.cierre}`} · {local.preparacion} min de preparación</p>
+            <p>{local.diaHorario}: {local.sinHorarioHoy ? 'sin atención' : `${local.apertura} a ${local.cierre}`} · {local.preparacion} min de preparación</p>
             <Link className="hu3-btn secundario" to={rutaCarta(local.id, publico)}>Ver carta</Link>
           </div>
         </article>;

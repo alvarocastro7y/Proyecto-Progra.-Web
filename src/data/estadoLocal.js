@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { cambiarEstadoApi, obtenerMiLocalApi, mensajeApi } from './venueApi';
+import { cambiarEstadoApi, obtenerMisLocalesApi, mensajeApi } from './venueApi';
 import { sincronizarPerfilVenue } from './perfilLocal';
 import {
   leerDemo,
@@ -161,8 +161,10 @@ escucharDemo(CLAVE, valor => {
 });
 
 
-// Local del encargado que inició sesión (viene de la base, no del navegador).
-let sesionLocal = { id: null, listo: false, error: '' };
+// Los locales autorizados vienen del servidor. Solo se recuerda el id elegido;
+// al iniciar sesión se valida de nuevo para no reutilizar un local ajeno.
+const CLAVE_LOCAL_ACTIVO = 'campuspide.localActivo';
+let sesionLocal = { id: null, locales: [], listo: false, error: '' };
 
 const subscribeSesion = subscribe;
 const getSesionLocal = () => sesionLocal;
@@ -173,22 +175,36 @@ export function useLocalActivo() {
   return useSyncExternalStore(subscribeSesion, getLocalActivo, getLocalActivo);
 }
 
-// Estado de la carga del local: { id, listo, error }.
+// Estado de la carga: { id, locales, listo, error }.
 export function useSesionLocal() {
   return useSyncExternalStore(subscribeSesion, getSesionLocal, getSesionLocal);
 }
 
-// Pide a la API el local asociado a la sesión. La llama LocalLayout al abrir el panel.
+// El selector solo acepta locales que la API vinculó a esta sesión.
+export function cambiarLocalActivo(idLocal) {
+  const id = Number(idLocal);
+  if (!sesionLocal.locales.some(local => Number(local.id) === id) || id === sesionLocal.id) return;
+  sesionLocal = { ...sesionLocal, id };
+  guardarDemo(CLAVE_LOCAL_ACTIVO, id);
+  avisarCambios();
+}
+
+// Carga todos los locales gestionables y recupera el último que fue elegido.
 export async function cargarLocalActivo() {
-  sesionLocal = { id: null, listo: false, error: '' };
+  sesionLocal = { id: null, locales: [], listo: false, error: '' };
   avisarCambios();
   try {
-    const venue = await obtenerMiLocalApi();
-    sincronizarPerfilVenue(venue);
-    sincronizarEstadoVenue(venue);
-    sesionLocal = { id: Number(venue.id), listo: true, error: '' };
+    const locales = await obtenerMisLocalesApi();
+    if (!Array.isArray(locales) || locales.length === 0) throw new Error('Tu cuenta no tiene locales asociados.');
+    locales.forEach(venue => {
+      sincronizarPerfilVenue(venue);
+      sincronizarEstadoVenue(venue);
+    });
+    const recordado = leerDemo(CLAVE_LOCAL_ACTIVO, null, Number.isInteger);
+    const elegido = locales.find(venue => Number(venue.id) === recordado) || locales[0];
+    sesionLocal = { id: Number(elegido.id), locales, listo: true, error: '' };
   } catch (error) {
-    sesionLocal = { id: null, listo: false, error: mensajeApi(error) };
+    sesionLocal = { id: null, locales: [], listo: false, error: mensajeApi(error) };
   }
   avisarCambios();
 }

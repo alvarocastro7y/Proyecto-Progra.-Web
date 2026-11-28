@@ -77,6 +77,7 @@ router.get('/admin', soloRolAdmin, admins.home);
 // Perfil, horario y estado del local. Las consultas públicas sirven al directorio del comensal.
 router.get('/api/v1/venues', venueApis.list);
 router.get('/api/v1/venues/:id', venueApis.find);
+router.get('/api/v1/local/venues', requireAuth, soloLocal, venueApis.myVenues);
 router.get('/api/v1/local/venues/me', requireAuth, soloLocal, venueApis.mine);
 router.get('/api/v1/local/venues/:id', requireAuth, soloLocal, soloDuenoLocal, venueApis.findOwn);
 router.put('/api/v1/local/venues/:id', requireAuth, soloLocal, soloDuenoLocal, venueApis.update);

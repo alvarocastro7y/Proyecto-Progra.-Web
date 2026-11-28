@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { CLAVE_AVISO } from './avisoCambios';
+import { diaActualLima, nombreDiaLima } from './diaLima';
 
 // Cada cuánto se vuelve a consultar la API aunque nadie avise (ms).
 const REFRESCO_MS = 30000;
@@ -37,7 +38,7 @@ export function useCatalogo(idLocal = 1) {
         const respuesta = await axios.get('/api/v1/venues');
         const venues = respuesta.data.data;
         if (!Array.isArray(venues)) throw new Error('La lista de locales no es válida.');
-        const hoy = (new Date().getDay() + 6) % 7 + 1;
+        const hoy = diaActualLima();
         const locales = venues.map(venue => {
           const horario = venue.schedules?.find(item => Number(item.weekday) === hoy);
           const estado = String(venue.status?.name || '').toLowerCase();
@@ -50,6 +51,7 @@ export function useCatalogo(idLocal = 1) {
             apertura: horario?.opens_at?.slice(0, 5) || '00:00',
             cierre: horario?.closes_at?.slice(0, 5) || '00:00',
             sinHorarioHoy: !horario || horario.is_closed,
+            diaHorario: nombreDiaLima(hoy),
           };
         });
         const cartas = await Promise.all(locales.map(local =>

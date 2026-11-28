@@ -195,7 +195,7 @@ export function sincronizarPerfilVenue(venue) {
     [id]: {
       nombre: venue.business_name,
       ubicacion: venue.campus_location || '',
-      sede: 'Campus Universidad de Lima',
+      sede: venue.campus_site?.name || 'Sede Monterrico',
       ruc: venue.ruc || '',
       descripcion: venue.description || '',
       correo: venue.email || '',

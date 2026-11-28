@@ -2,6 +2,11 @@
 import crypto from 'crypto';
 import { USUARIOS } from './usuarios.js';
 import { validarPassword, validarNombres, validarCelular } from './validaciones.js';
+import { isDbEmailBlocked } from '../admin/repositories/admin_accounts_repository.js';
+import { databaseConfigured } from '../admin/repositories/admin_accounts_repository.js';
+import { conflicts, createApplication } from '../admin/repositories/admin_applications_repository.js';
+import { findLoginUser } from './auth_repository.js';
+import { hashPassword, verifyPassword } from './passwords.js';
 
 export function home(req, res) {
   return res.render('website/home', {
@@ -99,7 +104,8 @@ export function registrar(req, res) {
     nombres: datos.nombres,
     apellidos: datos.apellidos,
     telefono: datos.telefono,
-    rol: 'comensal'
+    rol: 'comensal',
+    creadoEn: new Date().toISOString()
   });
 
   // 5. Mandarlo al login con un mensaje de éxito y su correo ya escrito
@@ -121,6 +127,7 @@ function validarRegistroLocal(d) {
 
   if (!d.nombreComercial) errores.nombreComercial = 'Ingresa el nombre comercial.';
   else if (d.nombreComercial.length < 3) errores.nombreComercial = 'Debe tener al menos 3 caracteres.';
+  else if (d.nombreComercial.length > 60) errores.nombreComercial = 'Usa como máximo 60 caracteres.';
 
   if (!RUC.test(d.ruc)) errores.ruc = 'El RUC tiene 11 dígitos y empieza con 10 o 20.';
   else if (USUARIOS.some(u => u.ruc === d.ruc)) errores.ruc = 'Ya hay un local registrado con este RUC.';
@@ -128,9 +135,11 @@ function validarRegistroLocal(d) {
   if (!SEDES.includes(d.sede)) errores.sede = 'Selecciona una sede.';
 
   if (!d.ubicacion) errores.ubicacion = 'Indica dónde está el local dentro del campus.';
+  else if (d.ubicacion.length > 100) errores.ubicacion = 'Usa como máximo 100 caracteres.';
 
   if (!d.correo) errores.correo = 'Ingresa un correo de contacto.';
   else if (!CORREO.test(d.correo)) errores.correo = 'El correo no tiene un formato válido.';
+  else if (d.correo.length > 45) errores.correo = 'Usa como máximo 45 caracteres.';
   else if (USUARIOS.some(u => u.correo === d.correo)) errores.correo = 'Ya existe una cuenta con este correo.';
 
   validarCelular(errores, d.telefono);
@@ -158,7 +167,7 @@ export function registroLocal(req, res) {
   return vistaRegistroLocal(res, 200, {});
 }
 
-export function registrarLocal(req, res) {
+export async function registrarLocal(req, res) {
   const body = req.body || {};
 
   // 1. Leer y limpiar lo que llegó del formulario
@@ -182,19 +191,31 @@ export function registrarLocal(req, res) {
     return vistaRegistroLocal(res, 400, { datos, errores });
   }
 
-  // 4. Guardar el local como "pendiente" (temporal: en la entrega 2 va a la base de datos)
-  USUARIOS.push({
-    id: USUARIOS.length + 1,
-    correo: datos.correo,
-    password,
-    nombre: datos.nombreComercial,
-    rol: 'local',
-    estado: 'pendiente',
-    ruc: datos.ruc,
-    sede: datos.sede,
-    ubicacion: datos.ubicacion,
-    telefono: datos.telefono
-  });
+  // 4. Persistir la solicitud. Todavía no se crea ni se publica un local.
+  if (!databaseConfigured()) {
+    return vistaRegistroLocal(res, 503, {
+      datos, errores: { general: 'El registro de locales requiere la base de datos. Inténtalo cuando el servicio esté disponible.' }
+    });
+  }
+  try {
+    const usados = await conflicts(datos.correo, datos.ruc);
+    if (usados.email_used || usados.email_pending) errores.correo = 'Ya existe una cuenta o solicitud con este correo.';
+    if (usados.ruc_used || usados.ruc_pending) errores.ruc = 'Ya existe un local o solicitud con este RUC.';
+    if (Object.keys(errores).length) return vistaRegistroLocal(res, 400, { datos, errores });
+    await createApplication({
+      businessName: datos.nombreComercial, ruc: datos.ruc, campusSite: datos.sede,
+      campusLocation: datos.ubicacion, email: datos.correo, phone: datos.telefono,
+      passwordHash: hashPassword(password),
+    });
+  } catch (error) {
+    console.error('[registro-local]', error);
+    const missingMigration = ['42P01', '42703'].includes(error?.parent?.code || error?.original?.code);
+    return vistaRegistroLocal(res, 503, {
+      datos, errores: { general: missingMigration
+        ? 'El registro de locales estará disponible cuando se apliquen las migraciones pendientes.'
+        : 'No se pudo guardar la solicitud. Inténtalo de nuevo más tarde.' }
+    });
+  }
 
   // 5. Mostrar la confirmación "Solicitud enviada"
   return vistaRegistroLocal(res, 201, { enviado: true, datos });
@@ -228,7 +249,25 @@ export async function ingresar(req, res) {
   }
 
   // 3. Buscar al usuario
-  const usuario = USUARIOS.find(u => (u.correo === correo || u.usuario === correo) && u.password === password);
+  let usuario = USUARIOS.find(u => (u.correo === correo || u.usuario === correo) && u.password === password);
+  let source = 'memory';
+  if (!usuario && databaseConfigured()) {
+    try {
+      const dbUser = await findLoginUser(correo);
+      if (dbUser && verifyPassword(password, dbUser.password)) {
+        source = 'database';
+        usuario = {
+          id: Number(dbUser.id), correo: dbUser.email,
+          nombre: dbUser.venue_name || dbUser.email,
+          rol: { comensal: 'comensal', local: 'local', administrador: 'administrador' }[dbUser.profile],
+          versionSesion: Number(dbUser.session_version || 0), bloqueado: dbUser.is_blocked,
+        };
+      }
+    } catch (error) {
+      console.error('[login] No se pudo consultar la cuenta:', error);
+      return fallo(503, 'No se pudo verificar tu cuenta.', 'Inténtalo de nuevo más tarde.');
+    }
+  }
 
   if (!usuario) {
     req.session.intentosLogin = (req.session.intentosLogin || 0) + 1;
@@ -244,6 +283,25 @@ export async function ingresar(req, res) {
       403,
       `Correo o contraseña incorrectos. Te quedan ${restantes} ${restantes === 1 ? 'intento' : 'intentos'}.`
     );
+  }
+
+  // Un bloqueo administrativo impide entrar incluso con contraseña correcta.
+  // Se comprueban tanto la cuenta temporal de HU-1 como su reflejo en SQL.
+  if (usuario.estado === 'bloqueado' || usuario.bloqueado) {
+    return fallo(403, 'Tu cuenta está bloqueada.', 'Contacta con administración para solicitar una revisión.');
+  }
+  if (usuario.estado === 'rechazado') {
+    return fallo(403, 'La solicitud de tu local fue rechazada.', usuario.motivoDecision || null);
+  }
+  try {
+    if (await isDbEmailBlocked(usuario.correo)) {
+      return fallo(403, 'Tu cuenta está bloqueada.', 'Contacta con administración para solicitar una revisión.');
+    }
+  } catch (error) {
+    console.error('[login] No se pudo verificar el bloqueo de la cuenta:', error);
+    // El login de demostración sigue disponible cuando la base está apagada.
+    // Los bloqueos hechos por el panel también se reflejan en USUARIOS.
+    if (source === 'database') return fallo(503, 'No se pudo verificar el estado de tu cuenta.', 'Inténtalo de nuevo más tarde.');
   }
 
   // Un local recién registrado no entra hasta que el administrador lo habilite
@@ -262,7 +320,8 @@ export async function ingresar(req, res) {
       id: usuario.id,
       username: usuario.correo,
       nombre: usuario.nombre,
-      role: usuario.rol
+      role: usuario.rol,
+      source
     };
     req.session.username = usuario.correo;
     req.session.role = usuario.rol;

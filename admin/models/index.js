@@ -9,6 +9,7 @@ import Venue from './venue.js';
 import VenuePhoto from './venue_photo.js';
 import VenueSchedule from './venue_schedule.js';
 import VenueStatus from './venue_status.js';
+import CampusSite from './campus_site.js';
 
 // Una categoría tiene muchos productos
 Category.hasMany(Product, { foreignKey: 'category_id', as: 'products' });
@@ -32,10 +33,12 @@ Venue.hasMany(VenueSchedule, { foreignKey: 'venue_id', as: 'schedules' });
 VenueSchedule.belongsTo(Venue, { foreignKey: 'venue_id', as: 'venue' });
 Venue.belongsTo(VenueStatus, { foreignKey: 'venue_status_id', as: 'status' });
 VenueStatus.hasMany(Venue, { foreignKey: 'venue_status_id', as: 'venues' });
+Venue.belongsTo(CampusSite, { foreignKey: 'campus_site_id', as: 'campus_site' });
+CampusSite.hasMany(Venue, { foreignKey: 'campus_site_id', as: 'venues' });
 Venue.hasMany(Category, { foreignKey: 'venue_id', as: 'categories' });
 Category.belongsTo(Venue, { foreignKey: 'venue_id', as: 'venue' });
 
-export { Venue, VenuePhoto, VenueSchedule, VenueStatus };
+export { Venue, VenuePhoto, VenueSchedule, VenueStatus, CampusSite };
 
 import Diner from './diner.js';
 import VenueReview from './venue_review.js';

@@ -1,6 +1,8 @@
 <!-- views/403.ejs -->
 <% layout("layouts/comensal") %>
 <% const esComensal = typeof session !== "undefined" && session && session.role === "comensal"; %>
+<% const esEncargado = typeof session !== "undefined" && session && session.role === "local"; %>
+<% const esAdmin = typeof session !== "undefined" && session && session.role === "administrador"; %>
 
 <!DOCTYPE html>
 <html lang="es">
@@ -35,8 +37,16 @@
       </p>
 
       <div class="error-actions">
-        <a href="<%= esComensal ? "/comensal/locales" : "/locales" %>" class="btn-cp btn-cp-primary">Ver locales abiertos</a>
-        <a href="<%= esComensal ? "/comensal/pedidos" : "/login" %>" class="btn-cp btn-cp-secondary">Ir a mis pedidos</a>
+        <% if (esEncargado || esAdmin) { %>
+          <a href="<%= esEncargado ? '/local/perfil' : '/admin' %>" class="btn-cp btn-cp-primary">Volver a mi panel</a>
+          <a href="/sign-out" class="btn-cp btn-cp-secondary">Cambiar a cuenta de comensal</a>
+        <% } else if (esComensal) { %>
+          <a href="/comensal/locales" class="btn-cp btn-cp-primary">Ver locales</a>
+          <a href="/comensal/pedidos" class="btn-cp btn-cp-secondary">Ir a mis pedidos</a>
+        <% } else { %>
+          <a href="/locales" class="btn-cp btn-cp-primary">Ver locales</a>
+          <a href="/login" class="btn-cp btn-cp-secondary">Iniciar sesión</a>
+        <% } %>
       </div>
 
     </div>

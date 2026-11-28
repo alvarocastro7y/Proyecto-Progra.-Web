@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocalActivo } from '../../data/estadoLocal';
 import { obtenerLocalApi, guardarHorarioApi, mensajeApi } from '../../data/venueApi';
+import { diaActualLima } from '../../data/diaLima';
 
 const PASO = 30; // minutos entre franjas
 const FORMATO = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -65,7 +66,7 @@ export default function HorarioAtencion() {
   const idLocal = useLocalActivo();
   const [guardado, setGuardado] = useState([]);
   const [dias, setDias] = useState([]);
-  const [diaVista, setDiaVista] = useState(4); // Viernes
+  const [diaVista, setDiaVista] = useState(() => diaActualLima() - 1);
   const [guardadoOk, setGuardadoOk] = useState(false);
   const [carga, setCarga] = useState('Cargando horario…');
   const [error, setError] = useState('');
@@ -148,7 +149,7 @@ export default function HorarioAtencion() {
           <div className="crumb">Local › Horario de atención</div>
           <h1 className="page-title">Horario de atención</h1>
           <p className="page-sub">
-            Las franjas de recojo se generan cada 30 minutos dentro de tu horario.
+            Las franjas de recojo se generan cada 30 minutos dentro de tu horario. La vista previa muestra el día seleccionado; el comensal ve el horario de hoy.
           </p>
         </div>
 
