@@ -10,7 +10,7 @@ const perfil = usePerfilLocal(idLocal);
   return (
 <footer className="footer">
         <div className="footer-left">
-          <span>Campus Pide · panel del local</span>
+          <span>Coffee Break · panel del local</span>
           <span>Soporte: campuspide@ulima.edu.pe</span>
           <span>Anexo 1180</span>
         </div>

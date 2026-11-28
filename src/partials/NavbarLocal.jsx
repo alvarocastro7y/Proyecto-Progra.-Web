@@ -7,7 +7,7 @@ export default function NavbarLocal() {
     <header className="topbar">
       <div className="topbar-left">
         <span className="brand">
-          Campus Pide <small>· panel del local</small>
+          Coffee Break <small>· panel del local</small>
         </span>
         <SelectorLocal />
       </div>

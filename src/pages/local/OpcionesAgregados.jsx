@@ -1,13 +1,19 @@
-// src/pages/local/OpcionesAgregados.jsx
+// src\pages\local\OpcionesAgregados.jsx
 import React, { useState, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useGrupos, guardarGrupos } from '../../data/opcionesCarta';
-import { useProductos, fijarGruposOpciones } from '../../data/productosCarta';
+import { useLocalActivo } from '../../data/estadoLocal';
+import {
+  useCartaApi,
+  useGruposApi,
+  crearGrupoApi,
+  actualizarGrupoApi,
+  eliminarGrupoApi,
+} from '../../data/cartaApi';
 
 const PRECIO_MAX = 20;
 
 const formularioVacio = () => ({
-  editandoId: null, // null = grupo nuevo; si tiene id, se está editando ese grupo
+  editandoId: null,
   nombre: '',
   seleccion: 'unica',
   obligatorio: false,
@@ -23,49 +29,73 @@ const aNumero = (texto) => {
   return limpio === '' ? 0 : Number(limpio);
 };
 
-const textoPrecio = (precio) => (precio === 0 ? 'Sin costo' : `+ S/ ${precio.toFixed(2)}`);
+const textoPrecio = (precio) =>
+  precio === 0 ? 'Sin costo' : `+ S/ ${precio.toFixed(2)}`;
 
 export default function OpcionesAgregados() {
-  const { state } = useLocation(); // MiCarta puede enviar { productoId }
+  const { state } = useLocation();
   const nombreRef = useRef(null);
 
-  const productosCarta = useProductos(); // los mismos productos de «Mi carta»
-  const gruposPorProducto = useGrupos();
+  const idLocal = useLocalActivo();
+  const { productos: productosCarta, cargando } = useCartaApi(idLocal);
 
-  const [productoId, setProductoId] = useState(() =>
-    productosCarta.some((p) => p.id === state?.productoId)
-      ? state.productoId
-      : productosCarta[0]?.id
+  // El producto elegido se calcula porque los productos llegan después del renderizado.
+  const [productoElegido, setProductoElegido] = useState(
+    state?.productoId ?? null
   );
+
+  const productoId = productosCarta.some((p) => p.id === productoElegido)
+    ? productoElegido
+    : productosCarta[0]?.id;
+
+  const { grupos, recargarGrupos } = useGruposApi(productoId);
+
   const [form, setForm] = useState(formularioVacio);
   const [intento, setIntento] = useState(false);
+  const [errorServidor, setErrorServidor] = useState('');
 
   const producto = productosCarta.find((p) => p.id === productoId);
-  const grupos = gruposPorProducto[productoId] ?? [];
-  const totalAlternativas = grupos.reduce((suma, g) => suma + g.alternativas.length, 0);
+  const totalAlternativas = grupos.reduce(
+    (suma, g) => suma + g.alternativas.length,
+    0
+  );
 
   /* ---------- manejo del formulario ---------- */
-  const cambiarCampo = (campo, valor) => setForm((prev) => ({ ...prev, [campo]: valor }));
+
+  const cambiarCampo = (campo, valor) =>
+    setForm((prev) => ({ ...prev, [campo]: valor }));
 
   const cambiarAlternativa = (i, campo, valor) =>
     setForm((prev) => ({
       ...prev,
-      alternativas: prev.alternativas.map((a, idx) => (idx === i ? { ...a, [campo]: valor } : a)),
+      alternativas: prev.alternativas.map((a, idx) =>
+        idx === i ? { ...a, [campo]: valor } : a
+      ),
     }));
 
   const agregarAlternativa = () =>
-    setForm((prev) => ({ ...prev, alternativas: [...prev.alternativas, { nombre: '', precio: '' }] }));
+    setForm((prev) => ({
+      ...prev,
+      alternativas: [
+        ...prev.alternativas,
+        { nombre: '', precio: '' },
+      ],
+    }));
 
   const quitarAlternativa = (i) =>
-    setForm((prev) => ({ ...prev, alternativas: prev.alternativas.filter((_, idx) => idx !== i) }));
+    setForm((prev) => ({
+      ...prev,
+      alternativas: prev.alternativas.filter((_, idx) => idx !== i),
+    }));
 
   const limpiarFormulario = () => {
     setForm(formularioVacio());
     setIntento(false);
+    setErrorServidor('');
   };
 
   const cambiarProducto = (id) => {
-    setProductoId(id);
+    setProductoElegido(id);
     limpiarFormulario();
   };
 
@@ -85,24 +115,36 @@ export default function OpcionesAgregados() {
         precio: a.precio === 0 ? '' : String(a.precio),
       })),
     });
+
     setIntento(false);
+    setErrorServidor('');
     nombreRef.current?.focus();
   };
 
   /* ---------- validaciones ---------- */
+
   const nombreLimpio = form.nombre.trim();
-  // una fila cuenta si tiene nombre o precio escrito
-  const filasUsadas = form.alternativas.filter((a) => a.nombre.trim() || String(a.precio).trim());
-  const nombresAlt = filasUsadas.map((a) => a.nombre.trim().toLowerCase());
+
+  // Una fila cuenta si tiene nombre o precio escrito.
+  const filasUsadas = form.alternativas.filter(
+    (a) => a.nombre.trim() || String(a.precio).trim()
+  );
+
+  const nombresAlt = filasUsadas.map((a) =>
+    a.nombre.trim().toLowerCase()
+  );
 
   const errores = {
     nombre: !nombreLimpio
       ? 'Escribe el nombre del grupo.'
       : grupos.some(
-          (g) => g.id !== form.editandoId && g.nombre.toLowerCase() === nombreLimpio.toLowerCase()
+          (g) =>
+            g.id !== form.editandoId &&
+            g.nombre.toLowerCase() === nombreLimpio.toLowerCase()
         )
       ? 'Ya existe un grupo con ese nombre en este producto.'
       : '',
+
     alternativas:
       filasUsadas.length === 0
         ? 'Agrega al menos una alternativa.'
@@ -117,16 +159,18 @@ export default function OpcionesAgregados() {
         ? `Los precios deben estar entre S/ 0.00 y S/ ${PRECIO_MAX.toFixed(2)}.`
         : '',
   };
+
   const hayErrores = Object.values(errores).some(Boolean);
   const mostrar = (campo) => (intento ? errores[campo] : '');
 
   /* ---------- guardar / eliminar ---------- */
-  const guardar = () => {
+
+  const guardar = async () => {
     setIntento(true);
+
     if (hayErrores) return;
 
-    const grupo = {
-      id: form.editandoId ?? Date.now(),
+    const datos = {
       nombre: nombreLimpio,
       seleccion: form.seleccion,
       obligatorio: form.obligatorio,
@@ -136,30 +180,56 @@ export default function OpcionesAgregados() {
       })),
     };
 
-    const nuevos = form.editandoId
-      ? grupos.map((g) => (g.id === form.editandoId ? grupo : g))
-      : [...grupos, grupo];
-    guardarGrupos(productoId, nuevos);
-    fijarGruposOpciones(productoId, nuevos.length); // actualiza la descripción en Mi carta
-    limpiarFormulario();
+    try {
+      if (form.editandoId) {
+        await actualizarGrupoApi(form.editandoId, datos);
+      } else {
+        await crearGrupoApi(productoId, datos);
+      }
+
+      await recargarGrupos();
+      limpiarFormulario();
+    } catch (error) {
+      setErrorServidor(
+        error.response?.data?.message ||
+          'No se pudo guardar el grupo.'
+      );
+    }
   };
 
-  const eliminarGrupo = () => {
+  const eliminarGrupo = async () => {
     const grupo = grupos.find((g) => g.id === form.editandoId);
-    if (!grupo || !window.confirm(`¿Eliminar el grupo "${grupo.nombre}"?`)) return;
 
-    const nuevos = grupos.filter((g) => g.id !== form.editandoId);
-    guardarGrupos(productoId, nuevos);
-    fijarGruposOpciones(productoId, nuevos.length);
-    limpiarFormulario();
+    if (
+      !grupo ||
+      !window.confirm(`¿Eliminar el grupo "${grupo.nombre}"?`)
+    ) {
+      return;
+    }
+
+    try {
+      await eliminarGrupoApi(grupo.id);
+      await recargarGrupos();
+      limpiarFormulario();
+    } catch (error) {
+      setErrorServidor(
+        error.response?.data?.message ||
+          'No se pudo eliminar el grupo.'
+      );
+    }
   };
 
-  // Si la carta quedó sin productos (o se quitó el que estaba elegido)
+  // Esperar a que carguen los productos.
+  if (cargando) return <p>Cargando...</p>;
+
+  // Si la carta quedó sin productos.
   if (!producto) {
     return (
       <div className="carta-vacio">
         <strong>No hay productos en tu carta.</strong>
-        <span>Agrega un producto en «Mi carta» para configurar sus opciones.</span>
+        <span>
+          Agrega un producto en «Mi carta» para configurar sus opciones.
+        </span>
       </div>
     );
   }
@@ -168,58 +238,106 @@ export default function OpcionesAgregados() {
     <>
       <div className="page-head">
         <div>
-          <div className="crumb">Carta › Opciones y agregados › {producto.nombre}</div>
-          <h1 className="page-title">Opciones de «{producto.nombre}»</h1>
+          <div className="crumb">
+            Carta › Opciones y agregados › {producto.nombre}
+          </div>
+
+          <h1 className="page-title">
+            Opciones de «{producto.nombre}»
+          </h1>
+
           <p className="page-sub">
-            {grupos.length} {grupos.length === 1 ? 'grupo' : 'grupos'} de opciones ·{' '}
-            {totalAlternativas} {totalAlternativas === 1 ? 'alternativa' : 'alternativas'}
+            {grupos.length}{' '}
+            {grupos.length === 1 ? 'grupo' : 'grupos'} ·{' '}
+            {totalAlternativas}{' '}
+            {totalAlternativas === 1
+              ? 'alternativa'
+              : 'alternativas'}
           </p>
         </div>
 
         <div className="page-actions">
-          <button type="button" className="hor-btn primary" onClick={nuevoGrupo}>
+          <button
+            type="button"
+            className="hor-btn primary"
+            onClick={nuevoGrupo}
+          >
             Nuevo grupo
           </button>
         </div>
       </div>
 
-      {/* Selector para cambiar de producto (extra al diseño: así se llega desde el menú) */}
+      {/* Selector de producto */}
       <div className="op-producto">
-        <label className="np-label" htmlFor="op-producto">PRODUCTO</label>
+        <label className="np-label" htmlFor="op-producto">
+          PRODUCTO
+        </label>
+
         <select
           id="op-producto"
           className="np-input op-select"
           value={productoId}
-          onChange={(e) => cambiarProducto(Number(e.target.value))}
+          onChange={(e) =>
+            cambiarProducto(Number(e.target.value))
+          }
         >
           {productosCarta.map((p) => (
-            <option key={p.id} value={p.id}>{p.nombre}</option>
+            <option key={p.id} value={p.id}>
+              {p.nombre}
+            </option>
           ))}
         </select>
       </div>
 
       <div className="op-layout">
         {/* ---------- GRUPOS ---------- */}
+
         <div>
           {grupos.length === 0 && (
             <div className="carta-vacio">
-              <strong>Este producto todavía no tiene grupos de opciones.</strong>
-              <span>Usa el formulario de la derecha para crear el primero.</span>
+              <strong>
+                Este producto todavía no tiene grupos de opciones.
+              </strong>
+              <span>
+                Usa el formulario de la derecha para crear el primero.
+              </span>
             </div>
           )}
 
           {grupos.map((g) => (
-            <div key={g.id} className={`op-grupo ${form.editandoId === g.id ? 'editando' : ''}`}>
+            <div
+              key={g.id}
+              className={`op-grupo ${
+                form.editandoId === g.id ? 'editando' : ''
+              }`}
+            >
               <div className="op-grupo-head">
-                <span className="op-grupo-nombre">{g.nombre}</span>
+                <span className="op-grupo-nombre">
+                  {g.nombre}
+                </span>
+
                 <div className="op-tags">
                   <span className="op-tag">
-                    {g.seleccion === 'unica' ? 'Selección única' : 'Selección múltiple'}
+                    {g.seleccion === 'unica'
+                      ? 'Selección única'
+                      : 'Selección múltiple'}
                   </span>
-                  <span className={`op-tag ${g.obligatorio ? '' : 'neutro'}`}>
-                    {g.obligatorio ? 'Obligatorio' : 'Opcional'}
+
+                  <span
+                    className={`op-tag ${
+                      g.obligatorio ? '' : 'neutro'
+                    }`}
+                  >
+                    {g.obligatorio
+                      ? 'Obligatorio'
+                      : 'Opcional'}
                   </span>
-                  <button type="button" className="link-accion" onClick={() => editarGrupo(g)}>
+
+                  <button
+                    type="button"
+                    className="link-accion"
+                    onClick={() => editarGrupo(g)}
+                  >
                     Editar
                   </button>
                 </div>
@@ -228,7 +346,14 @@ export default function OpcionesAgregados() {
               {g.alternativas.map((a) => (
                 <div className="op-alt" key={a.nombre}>
                   <span>{a.nombre}</span>
-                  <span className={a.precio === 0 ? 'op-gratis' : 'op-precio'}>
+
+                  <span
+                    className={
+                      a.precio === 0
+                        ? 'op-gratis'
+                        : 'op-precio'
+                    }
+                  >
                     {textoPrecio(a.precio)}
                   </span>
                 </div>
@@ -237,41 +362,62 @@ export default function OpcionesAgregados() {
           ))}
         </div>
 
-        {/* ---------- FORMULARIO (nuevo / editar) ---------- */}
+        {/* ---------- FORMULARIO ---------- */}
+
         <aside className="card card-body op-form">
           <div className="op-form-titulo">
-            {form.editandoId ? 'EDITAR GRUPO DE OPCIONES' : 'NUEVO GRUPO DE OPCIONES'}
+            {form.editandoId
+              ? 'EDITAR GRUPO DE OPCIONES'
+              : 'NUEVO GRUPO DE OPCIONES'}
           </div>
 
-          <label className="op-label" htmlFor="op-nombre">NOMBRE DEL GRUPO</label>
+          <label className="op-label" htmlFor="op-nombre">
+            NOMBRE DEL GRUPO
+          </label>
+
           <input
             id="op-nombre"
             ref={nombreRef}
             type="text"
             maxLength={40}
-            className={`np-input ${mostrar('nombre') ? 'error' : ''}`}
+            className={`np-input ${
+              mostrar('nombre') ? 'error' : ''
+            }`}
             placeholder="Ej. Tamaño"
             value={form.nombre}
-            onChange={(e) => cambiarCampo('nombre', e.target.value)}
+            onChange={(e) =>
+              cambiarCampo('nombre', e.target.value)
+            }
           />
-          {mostrar('nombre') && <p className="np-error">{errores.nombre}</p>}
 
-          <span className="op-label">TIPO DE SELECCIÓN</span>
+          {mostrar('nombre') && (
+            <p className="np-error">{errores.nombre}</p>
+          )}
+
+          <span className="op-label">
+            TIPO DE SELECCIÓN
+          </span>
+
           <label className="op-radio">
             <input
               type="radio"
               name="seleccion"
               checked={form.seleccion === 'unica'}
-              onChange={() => cambiarCampo('seleccion', 'unica')}
+              onChange={() =>
+                cambiarCampo('seleccion', 'unica')
+              }
             />
             Única
           </label>
+
           <label className="op-radio">
             <input
               type="radio"
               name="seleccion"
               checked={form.seleccion === 'multiple'}
-              onChange={() => cambiarCampo('seleccion', 'multiple')}
+              onChange={() =>
+                cambiarCampo('seleccion', 'multiple')
+              }
             />
             Múltiple
           </label>
@@ -281,13 +427,22 @@ export default function OpcionesAgregados() {
               type="checkbox"
               role="switch"
               checked={form.obligatorio}
-              onChange={(e) => cambiarCampo('obligatorio', e.target.checked)}
+              onChange={(e) =>
+                cambiarCampo('obligatorio', e.target.checked)
+              }
             />
+
             <span className="hor-slider"></span>
-            <span className="op-switch-text">Obligatorio para el comensal</span>
+
+            <span className="op-switch-text">
+              Obligatorio para el comensal
+            </span>
           </label>
 
-          <span className="op-label">ALTERNATIVAS</span>
+          <span className="op-label">
+            ALTERNATIVAS
+          </span>
+
           {form.alternativas.map((a, i) => (
             <div className="op-alt-form" key={i}>
               <input
@@ -296,8 +451,15 @@ export default function OpcionesAgregados() {
                 placeholder="Nombre"
                 maxLength={40}
                 value={a.nombre}
-                onChange={(e) => cambiarAlternativa(i, 'nombre', e.target.value)}
+                onChange={(e) =>
+                  cambiarAlternativa(
+                    i,
+                    'nombre',
+                    e.target.value
+                  )
+                }
               />
+
               <input
                 type="text"
                 inputMode="decimal"
@@ -305,9 +467,14 @@ export default function OpcionesAgregados() {
                 placeholder="S/ 0.00"
                 value={a.precio}
                 onChange={(e) =>
-                  cambiarAlternativa(i, 'precio', e.target.value.replace(/[^\d.,]/g, ''))
+                  cambiarAlternativa(
+                    i,
+                    'precio',
+                    e.target.value.replace(/[^\d.,]/g, '')
+                  )
                 }
               />
+
               {form.alternativas.length > 1 ? (
                 <button
                   type="button"
@@ -322,22 +489,49 @@ export default function OpcionesAgregados() {
               )}
             </div>
           ))}
-          {mostrar('alternativas') && <p className="np-error">{errores.alternativas}</p>}
 
-          <button type="button" className="link-accion op-agregar" onClick={agregarAlternativa}>
+          {mostrar('alternativas') && (
+            <p className="np-error">
+              {errores.alternativas}
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="link-accion op-agregar"
+            onClick={agregarAlternativa}
+          >
             + Agregar alternativa
           </button>
 
-          <button type="button" className="hor-btn primary op-guardar" onClick={guardar}>
+          <button
+            type="button"
+            className="hor-btn primary op-guardar"
+            onClick={guardar}
+          >
             Guardar grupo
           </button>
 
+          {/* Error devuelto por el servidor */}
+          {errorServidor && (
+            <p className="np-error">{errorServidor}</p>
+          )}
+
           {form.editandoId && (
             <div className="op-editando-acciones">
-              <button type="button" className="link-accion" onClick={limpiarFormulario}>
+              <button
+                type="button"
+                className="link-accion"
+                onClick={limpiarFormulario}
+              >
                 Cancelar edición
               </button>
-              <button type="button" className="link-accion" onClick={eliminarGrupo}>
+
+              <button
+                type="button"
+                className="link-accion"
+                onClick={eliminarGrupo}
+              >
                 Eliminar grupo
               </button>
             </div>

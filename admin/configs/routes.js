@@ -4,6 +4,9 @@ import * as admins from '../controllers/admin_controllers.js';
 import * as locals from '../controllers/local_controllers.js';
 import * as comensales from '../controllers/comensal_controllers.js';
 import { requireAuth, soloLocal, soloRolAdmin, soloRolComensal } from '../../configs/middlewares.js';
+import * as cartaApis from '../apis/carta_apis.js';
+import * as opcionesApis from '../apis/opciones_apis.js';
+
 const router = Router();
 
 // Todas las URL del panel cargan la entrada React local.jsx.
@@ -45,6 +48,23 @@ router.get('/comensal/cuenta', requireAuth, soloRolComensal, comensales.cuenta);
 router.post('/comensal/cuenta/datos', requireAuth, soloRolComensal, comensales.guardarDatos);
 router.post('/comensal/cuenta/password', requireAuth, soloRolComensal, comensales.cambiarPassword);
 
+// api carta del local
+router.get('/api/v1/local/carta', cartaApis.getCartaLocal);
+router.put('/api/v1/local/carta/restablecer', cartaApis.restablecerCarta);
+router.post('/api/v1/local/productos', cartaApis.uploadFoto, cartaApis.createProducto);
+router.put('/api/v1/local/productos/:id', cartaApis.uploadFoto, cartaApis.updateProducto);
+router.put('/api/v1/local/productos/:id/retiro', cartaApis.retirarProducto);
+router.put('/api/v1/local/productos/:id/disponibilidad', cartaApis.disponibilidadProducto);
+router.delete('/api/v1/local/productos/:id', cartaApis.quitarProducto);
+router.post('/api/v1/local/categorias', cartaApis.createCategoria);
+router.put('/api/v1/local/categorias/:id', cartaApis.updateCategoria);
+router.delete('/api/v1/local/categorias/:id', cartaApis.deleteCategoria);
+
+// api opciones y agregados
+router.get('/api/v1/local/productos/:id/grupos', opcionesApis.listGrupos);
+router.post('/api/v1/local/productos/:id/grupos', opcionesApis.createGrupo);
+router.put('/api/v1/local/grupos/:id', opcionesApis.updateGrupo);
+router.delete('/api/v1/local/grupos/:id', opcionesApis.deleteGrupo);
 
 // react views
 router.get('/admin', soloRolAdmin, admins.home);

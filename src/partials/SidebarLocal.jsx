@@ -3,17 +3,16 @@ import { useLocalActivo } from '../data/estadoLocal';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { rutaLocal } from '../routes/localRoutes';
 import { useEnCola } from '../data/pedidosTienda';
-import { useAgotados } from '../data/productosCarta';
+import { useCartaApi } from '../data/cartaApi';
 
 export default function SidebarLocal() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  // Los hooks se llaman aquí arriba, en el cuerpo del componente (nunca dentro de `link`).
   const enCola = useEnCola();
   const idLocal = useLocalActivo();
-  const agotados = useAgotados(idLocal);
-
-
+  const { productos } = useCartaApi(idLocal);
+  const agotados = productos.filter((p) => !p.disponible && !p.retirado).length;
+  
   const link = (id, texto, extra = null) => {
     const ruta = rutaLocal(id);
     const activa = id === 'perfil'

@@ -1,13 +1,8 @@
 // src/pages/local/AgotadosDelDia.jsx
 import React, { useState } from 'react';
-import { useCategorias } from '../../data/categoriasCarta';
 import ModalConfirmar from '../../widgets/ModalConfirmar';
 import { mostrarAviso } from '../../widgets/Avisos';
-import {
-  useProductos,
-  cambiarDisponibilidad,
-  restablecerDisponibilidad,
-} from '../../data/productosCarta';
+import { useCartaApi, disponibilidadProductoApi, restablecerDisponibilidadApi } from '../../data/cartaApi';
 import { useEnCola } from '../../data/pedidosTienda';
 import { ESTADOS_LOCAL, useEstadoLocal, cambiarEstadoLocal, useLocalActivo } from '../../data/estadoLocal';
 
@@ -19,8 +14,7 @@ export default function AgotadosDelDia() {
 
 
   const enCurso = useEnCola();
-  const todos = useProductos(idLocal);
-  const categorias = useCategorias(idLocal);
+  const { productos: todos, categorias, recargar } = useCartaApi(idLocal);
   const [confirmar, setConfirmar] = useState(false);
 
   const nombreCategoria = (id) => categorias.find((c) => c.id === id)?.nombre ?? id;
@@ -31,19 +25,27 @@ export default function AgotadosDelDia() {
   const totalAgotados = productos.filter((p) => !p.disponible).length;
 
   // Marca o desmarca un producto como agotado
-  const alternar = (producto) => {
+  const alternar = async (producto) => {
     const quedaAgotado = producto.disponible;
-    cambiarDisponibilidad(producto.id, !producto.disponible);
-    mostrarAviso(
-      quedaAgotado
+    try {
+      await disponibilidadProductoApi(producto.id, !producto.disponible);
+      await recargar();
+      mostrarAviso(quedaAgotado
         ? `«${producto.nombre}» quedó marcado como agotado. Se muestra atenuado en la carta del comensal.`
-        : `«${producto.nombre}» volvió a estar disponible en la carta del comensal.`
-    );
+        : `«${producto.nombre}» volvió a estar disponible en la carta del comensal.`);
+    } catch (error) {
+      mostrarAviso(error.response?.data?.message || 'No se pudo actualizar.', 'error');
+    }
   };
 
-  const restablecer = () => {
-    restablecerDisponibilidad(idLocal);
-    mostrarAviso('Todos los productos volvieron a estar disponibles.');
+  const restablecer = async () => {
+    try {
+      await restablecerDisponibilidadApi(idLocal);
+      await recargar();
+      mostrarAviso('Todos los productos volvieron a estar disponibles.');
+    } catch (error) {
+      mostrarAviso(error.response?.data?.message || 'No se pudo restablecer.', 'error');
+    }
   };
 
   return (

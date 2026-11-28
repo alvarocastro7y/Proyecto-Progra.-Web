@@ -20,7 +20,13 @@
     "db:dumpdata": "node -e \"const { execSync } = require('child_process'); require('dotenv').config(); execSync('pg_dump --dbname=' + process.env.DB + ' --file=db/dump_complete.sql --clean --if-exists --inserts', { stdio: 'inherit' });\""
   },
   "nodemonConfig": {
-    "ignore": ["public/**", "src/**", "views/**", "docs/**", "node_modules/**"]
+    "ignore": [
+      "public/**",
+      "src/**",
+      "views/**",
+      "docs/**",
+      "node_modules/**"
+    ]
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",
@@ -37,6 +43,7 @@
     "express": "^5.2.1",
     "express-session": "^1.18.2",
     "morgan": "^1.10.1",
+    "multer": "^2.5.0",
     "pg": "^8.13.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

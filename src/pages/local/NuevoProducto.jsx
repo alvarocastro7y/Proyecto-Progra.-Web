@@ -2,8 +2,7 @@
 import { useLocalActivo } from '../../data/estadoLocal';
 import React, { useState, useRef } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
-import { useCategorias } from '../../data/categoriasCarta';
-import { agregarProducto, actualizarProducto, buscarProducto } from '../../data/productosCarta';
+import { useCartaApi, crearProductoApi, actualizarProductoApi } from '../../data/cartaApi';
 
 const PRECIO_MIN = 3.5;
 const PRECIO_MAX = 18;
@@ -14,8 +13,6 @@ const ETIQUETAS = {
   tiempo: 'tiempo de preparación', foto: 'fotografía',
 };
 
-// La descripción se guarda como «texto · 8 min · 3 grupos de opciones».
-// Para editar, la separamos en: texto, minutos y el resto (grupos de opciones), que se conserva.
 function separarDescripcion(descripcion = '') {
   const partes = descripcion.split(' · ');
   const iMin = partes.findIndex((t) => /^\d+ min$/.test(t));
@@ -25,26 +22,19 @@ function separarDescripcion(descripcion = '') {
   return { texto, tiempo, resto };
 }
 
-function FormularioProducto({ idLocal }) {
+function FormularioProducto({ idLocal, productos, categorias }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams();
 
-  // Si la URL trae :id estamos editando; si no, es un producto nuevo.
-
-  const encontrado = id ? buscarProducto(id) : null;
-
-  const existente =
-    encontrado?.idLocal === idLocal ? encontrado : null;
-
-
+  const existente = id ? productos.find((p) => p.id === Number(id)) : null;
 
   const editando = Boolean(existente);
-  const base = existente ? separarDescripcion(existente.descripcion) : null;
 
-//El selector muestra únicamente las categorías del local seleccionado.
-  const categorias = useCategorias(idLocal);
-
+  const base = existente
+    ? { texto: existente.texto, tiempo: existente.tiempo }
+    : null;
+  
   const categoriaSolicitada =
     existente?.categoria ?? location.state?.categoriaInicial;
 
@@ -71,6 +61,8 @@ function FormularioProducto({ idLocal }) {
   const [errorFoto, setErrorFoto] = useState('');
   const [intentoGuardar, setIntentoGuardar] = useState(false);
   const [tocados, setTocados] = useState({});
+  const [guardando, setGuardando] = useState(false);
+  const [errorServidor, setErrorServidor] = useState('');
 
   const cambiar = (campo, valor) => setForm((prev) => ({ ...prev, [campo]: valor }));
   const tocar = (campo) => setTocados((prev) => ({ ...prev, [campo]: true }));
@@ -134,30 +126,32 @@ function FormularioProducto({ idLocal }) {
   };
 
   /* ---------- guardar ---------- */
-  const guardar = () => {
+  const guardar = async () => {
     setIntentoGuardar(true);
     if (hayErrores) return;
 
-    const descripcion = form.descripcion.trim();
-    const datos = {
-      idLocal,
-      categoria: form.categoria,
-      nombre: form.nombre.trim(),
-      descripcion: [
-        ...(descripcion ? [descripcion] : []),
-        `${tiempoNum} min`,
-        ...(base ? base.resto : []), // conserva «3 grupos de opciones»
-      ].join(' · '),
-      precio: precioNum,
-      disponible: form.disponible === 'si',
-      foto,
-    };
+    const datos = new FormData();
+    datos.append('venue_id', idLocal);
+    datos.append('name', form.nombre.trim());
+    datos.append('description', form.descripcion.trim());
+    datos.append('category_id', form.categoria);
+    datos.append('price', precioNum);
+    datos.append('prep_time_minutes', tiempoNum);
+    datos.append('disponible', form.disponible === 'si');
+    if (foto && foto.startsWith('data:')) {   // solo si eligió una foto nueva
+      const blob = await (await fetch(foto)).blob();
+      datos.append('foto', blob, 'foto.jpg');
+    }
 
-    if (editando) actualizarProducto(existente.id, datos);
-    else agregarProducto(datos);
-
-  // vuelve a la carta, en la categoría donde lo guardaste
-    navigate('/local/carta', { state: { categoria: form.categoria } });
+    try {
+      setGuardando(true);
+      if (editando) await actualizarProductoApi(existente.id, datos);
+      else await crearProductoApi(datos);
+      navigate('/local/carta', { state: { categoria: Number(form.categoria) } });
+    } catch (error) {
+      setErrorServidor(error.response?.data?.message || 'No se pudo guardar el producto.');
+      setGuardando(false);
+    }
   };
 
   // /local/carta/999/editar con un id que no existe
@@ -193,6 +187,11 @@ function FormularioProducto({ idLocal }) {
         <div className="np-layout">
                     {/* ---------- FORMULARIO ---------- */}
           <div className="np-form">
+            {errorServidor && (
+              <div className="np-banner" role="alert">
+                {errorServidor}
+              </div>
+            )}
             {mostrarAviso && (
               <div className="np-banner" role="alert">
                 Revisa {faltantes.length} {faltantes.length === 1 ? 'campo' : 'campos'} antes de guardar.
@@ -321,7 +320,7 @@ function FormularioProducto({ idLocal }) {
 
             <div className="np-acciones">
               <button type="button" className="hor-btn ghost" onClick={onCancelar}>Cancelar</button>
-              <button type="button" className="hor-btn primary" onClick={guardar} disabled={bloqueado}>{editando ? 'Guardar cambios' : 'Guardar producto'}</button>
+              <button type="button" className="hor-btn primary" onClick={guardar} disabled={bloqueado || guardando}>{editando ? 'Guardar cambios' : 'Guardar producto'}</button>
             </div>
           </div>
 
@@ -351,16 +350,20 @@ function FormularioProducto({ idLocal }) {
   );
 }
 
-//Pasa el local seleccionado al formulario. La key reinicia sus campos al cambiar de local o de producto.
-// Guarda antes de cambiar de local mientras editas.
 export default function NuevoProducto() {
   const idLocal = useLocalActivo();
   const { id } = useParams();
+  const { productos, categorias, cargando } = useCartaApi(idLocal);
+
+  if (cargando) return <p>Cargando...</p>;
+  if (categorias.length === 0) return <p>Primero crea una categoría en Mi carta.</p>;
 
   return (
     <FormularioProducto
       key={`${idLocal}-${id || 'nuevo'}`}
       idLocal={idLocal}
+      productos={productos}
+      categorias={categorias}
     />
   );
 }
