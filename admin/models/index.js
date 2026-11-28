@@ -5,6 +5,10 @@ import Product from './product.js';
 import ProductAvailability from './product_availability.js';
 import ProductOptionGroup from './product_option_group.js';
 import ProductOption from './product_option.js';
+import Venue from './venue.js';
+import VenuePhoto from './venue_photo.js';
+import VenueSchedule from './venue_schedule.js';
+import VenueStatus from './venue_status.js';
 
 // Una categoría tiene muchos productos
 Category.hasMany(Product, { foreignKey: 'category_id', as: 'products' });
@@ -21,3 +25,14 @@ ProductOptionGroup.hasMany(ProductOption, { foreignKey: 'option_group_id', as: '
 ProductOption.belongsTo(ProductOptionGroup, { foreignKey: 'option_group_id', as: 'group' });
 
 export { Category, Product, ProductAvailability, ProductOptionGroup, ProductOption };
+
+Venue.hasMany(VenuePhoto, { foreignKey: 'venue_id', as: 'photos' });
+VenuePhoto.belongsTo(Venue, { foreignKey: 'venue_id', as: 'venue' });
+Venue.hasMany(VenueSchedule, { foreignKey: 'venue_id', as: 'schedules' });
+VenueSchedule.belongsTo(Venue, { foreignKey: 'venue_id', as: 'venue' });
+Venue.belongsTo(VenueStatus, { foreignKey: 'venue_status_id', as: 'status' });
+VenueStatus.hasMany(Venue, { foreignKey: 'venue_status_id', as: 'venues' });
+Venue.hasMany(Category, { foreignKey: 'venue_id', as: 'categories' });
+Category.belongsTo(Venue, { foreignKey: 'venue_id', as: 'venue' });
+
+export { Venue, VenuePhoto, VenueSchedule, VenueStatus };

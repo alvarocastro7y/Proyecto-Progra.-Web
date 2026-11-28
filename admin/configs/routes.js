@@ -6,6 +6,7 @@ import * as comensales from '../controllers/comensal_controllers.js';
 import { requireAuth, soloLocal, soloRolAdmin, soloRolComensal } from '../../configs/middlewares.js';
 import * as cartaApis from '../apis/carta_apis.js';
 import * as opcionesApis from '../apis/opciones_apis.js';
+import * as venueApis from '../apis/venue_apis.js';
 
 const router = Router();
 
@@ -68,5 +69,16 @@ router.delete('/api/v1/local/grupos/:id', opcionesApis.deleteGrupo);
 
 // react views
 router.get('/admin', soloRolAdmin, admins.home);
+
+// Perfil, horario y estado del local. Las consultas públicas sirven al directorio del comensal.
+router.get('/api/v1/venues', venueApis.list);
+router.get('/api/v1/venues/:id', venueApis.find);
+router.put('/api/v1/local/venues/:id', venueApis.update);
+router.put('/api/v1/local/venues/:id/status', venueApis.setStatus);
+router.put('/api/v1/local/venues/:id/schedules', venueApis.replaceSchedules);
+router.post('/api/v1/local/venues/:id/photos', venueApis.addPhoto);
+router.post('/api/v1/local/venues/:id/photos/upload', venueApis.uploadImage, venueApis.uploadPhoto);
+router.put('/api/v1/local/venues/:id/logo', venueApis.uploadImage, venueApis.uploadLogo);
+router.delete('/api/v1/local/venues/:id/photos/:photoId', venueApis.removePhoto);
 
 export default router;
