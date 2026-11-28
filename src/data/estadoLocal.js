@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { cambiarEstadoApi, mensajeApi } from './venueApi';
 import {
   leerDemo,
   guardarDemo,
@@ -123,10 +124,17 @@ export function useEstadoLocal(idLocal = 1) {
 }
 
 // Cambia únicamente el estado del local indicado.
-export function cambiarEstadoLocal(nuevoEstado, idLocal = 1) {
+export async function cambiarEstadoLocal(nuevoEstado, idLocal = 1) {
   if (!Object.hasOwn(ESTADOS_INICIALES, idLocal)) return;
   if (!estadoValido(nuevoEstado)) return;
   if (estados[idLocal] === nuevoEstado) return;
+
+  try {
+    await cambiarEstadoApi(idLocal, nuevoEstado);
+  } catch (error) {
+    window.alert(`No se pudo cambiar el estado: ${mensajeApi(error)}`);
+    return;
+  }
 
   estados = {
     ...estados,
@@ -134,6 +142,13 @@ export function cambiarEstadoLocal(nuevoEstado, idLocal = 1) {
   };
 
   guardarDemo(CLAVE, estados);
+  avisarCambios();
+}
+
+export function sincronizarEstadoVenue(venue) {
+  const id = Number(venue.id);
+  const estado = String(venue.status?.name || '').toLowerCase();
+  estados = { ...estados, [id]: estadoValido(estado) ? estado : 'cerrado' };
   avisarCambios();
 }
 

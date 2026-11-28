@@ -73,12 +73,12 @@ router.get('/admin', soloRolAdmin, admins.home);
 // Perfil, horario y estado del local. Las consultas públicas sirven al directorio del comensal.
 router.get('/api/v1/venues', venueApis.list);
 router.get('/api/v1/venues/:id', venueApis.find);
-router.put('/api/v1/local/venues/:id', venueApis.update);
-router.put('/api/v1/local/venues/:id/status', venueApis.setStatus);
-router.put('/api/v1/local/venues/:id/schedules', venueApis.replaceSchedules);
-router.post('/api/v1/local/venues/:id/photos', venueApis.addPhoto);
-router.post('/api/v1/local/venues/:id/photos/upload', venueApis.uploadImage, venueApis.uploadPhoto);
-router.put('/api/v1/local/venues/:id/logo', venueApis.uploadImage, venueApis.uploadLogo);
-router.delete('/api/v1/local/venues/:id/photos/:photoId', venueApis.removePhoto);
+router.put('/api/v1/local/venues/:id', requireAuth, soloLocal, venueApis.update);
+router.put('/api/v1/local/venues/:id/status', requireAuth, soloLocal, venueApis.setStatus);
+router.put('/api/v1/local/venues/:id/schedules', requireAuth, soloLocal, venueApis.replaceSchedules);
+router.post('/api/v1/local/venues/:id/photos', requireAuth, soloLocal, venueApis.addPhoto);
+router.post('/api/v1/local/venues/:id/photos/upload', requireAuth, soloLocal, venueApis.uploadImage, venueApis.uploadPhoto);
+router.put('/api/v1/local/venues/:id/logo', requireAuth, soloLocal, venueApis.uploadImage, venueApis.uploadLogo);
+router.delete('/api/v1/local/venues/:id/photos/:photoId', requireAuth, soloLocal, venueApis.removePhoto);
 
 export default router;

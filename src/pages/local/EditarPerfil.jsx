@@ -1,10 +1,11 @@
 // src/pages/local/EditarPerfil.jsx
 // Mockup 2.1 · Perfil del local — edición
 import { useLocalActivo } from '../../data/estadoLocal';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { rutaLocal } from '../../routes/localRoutes';
-import { verPerfilLocal, guardarPerfilLocal, MAX_GALERIA } from '../../data/perfilLocal';
+import { verPerfilLocal, cargarPerfilApi, MAX_GALERIA } from '../../data/perfilLocal';
+import { actualizarLocalApi, quitarFotoApi, subirFotoApi, subirLogoApi, mensajeApi } from '../../data/venueApi';
 
 const MAX_DESC = 240;
 const LADO_LOGO_MIN = 400;   // el logotipo debe ser cuadrado, mínimo 400 × 400 px
@@ -49,6 +50,10 @@ function FormularioPerfil({ idLocal }) {
   const [errorGaleria, setErrorGaleria] = useState('');
   const [intento, setIntento] = useState(false);
   const [tocados, setTocados] = useState({});
+  const [guardando, setGuardando] = useState(false);
+  const [errorServidor, setErrorServidor] = useState('');
+  const archivoLogo = useRef(null);
+  const archivosGaleria = useRef(new Map());
 
   const inputLogo = useRef(null);
   const inputGaleria = useRef(null);
@@ -97,6 +102,7 @@ function FormularioPerfil({ idLocal }) {
       }
       setErrorLogo('');
       setLogo(img.url);
+      archivoLogo.current = archivo;
     } catch (err) { setErrorLogo(err.message); }
   };
 
@@ -116,6 +122,7 @@ function FormularioPerfil({ idLocal }) {
           continue;
         }
         lista = [...lista, img.url];
+        archivosGaleria.current.set(img.url, archivo);
       } catch (err) { aviso = err.message; }
     }
     setGaleria(lista);
@@ -133,19 +140,31 @@ function FormularioPerfil({ idLocal }) {
     navigate(rutaLocal('perfil'));
   };
 
-  const guardar = () => {
+  const guardar = async () => {
     setIntento(true);
     if (hayErrores) return;
-  guardarPerfilLocal({
-    nombre: form.nombre.trim(),
-    ubicacion: form.ubicacion.trim(),
-    descripcion: form.descripcion.trim(),
-    correo: form.correo.trim(),
-    telefono: formatearTelefono(form.telefono),
-    logo,
-    galeria,
-  }, idLocal);
-    navigate(rutaLocal('perfil'), { state: { guardado: true } });
+    setGuardando(true);
+    setErrorServidor('');
+    try {
+      await actualizarLocalApi(idLocal, {
+        business_name: form.nombre.trim(), campus_location: form.ubicacion.trim(),
+        description: form.descripcion.trim(), email: form.correo.trim(),
+        phone: telefonoDigitos,
+      });
+      for (const foto of inicial.fotos || []) {
+        if (!galeria.includes(foto.url)) await quitarFotoApi(idLocal, foto.id);
+      }
+      for (const url of galeria) {
+        const archivo = archivosGaleria.current.get(url);
+        if (archivo) await subirFotoApi(idLocal, archivo);
+      }
+      if (archivoLogo.current) await subirLogoApi(idLocal, archivoLogo.current);
+      navigate(rutaLocal('perfil'), { state: { guardado: true } });
+    } catch (error) {
+      setErrorServidor(mensajeApi(error));
+    } finally {
+      setGuardando(false);
+    }
   };
 
   return (
@@ -165,6 +184,7 @@ function FormularioPerfil({ idLocal }) {
         <div className="np-layout">
           {/* ---------- FORMULARIO ---------- */}
           <div className="np-form">
+            {errorServidor && <div className="np-banner" role="alert">{errorServidor}</div>}
             {mostrarAviso && (
               <div className="np-banner" role="alert">
                 Revisa {faltantes.length} {faltantes.length === 1 ? 'campo' : 'campos'} antes de guardar.
@@ -269,8 +289,8 @@ function FormularioPerfil({ idLocal }) {
 
             <div className="np-acciones">
               <button type="button" className="hor-btn ghost" onClick={cancelar}>Cancelar</button>
-              <button type="button" className="hor-btn primary" onClick={guardar} disabled={intento && hayErrores}>
-                Guardar cambios
+              <button type="button" className="hor-btn primary" onClick={guardar} disabled={guardando || (intento && hayErrores)}>
+                {guardando ? 'Guardando…' : 'Guardar cambios'}
               </button>
             </div>
           </div>
@@ -317,6 +337,16 @@ function FormularioPerfil({ idLocal }) {
 //Obtiene la selección del encargado y se la pasa al formulario
 export default function EditarPerfil() {
   const idLocal = useLocalActivo();
+  const [carga, setCarga] = useState('Cargando perfil…');
+  useEffect(() => {
+    let activo = true;
+    setCarga('Cargando perfil…');
+    cargarPerfilApi(idLocal).then(() => { if (activo) setCarga(''); })
+      .catch(error => { if (activo) setCarga(`No se pudo cargar el perfil: ${mensajeApi(error)}`); });
+    return () => { activo = false; };
+  }, [idLocal]);
+
+  if (carga) return <div className="page-head" role="status">{carga}</div>;
 
   return (
     <FormularioPerfil

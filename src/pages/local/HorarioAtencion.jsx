@@ -1,6 +1,7 @@
 // src/pages/local/HorarioAtencion.jsx
-import React, { useState } from 'react';
-import { useHorario, guardarHorario } from '../../data/horarioLocal';
+import React, { useEffect, useState } from 'react';
+import { useLocalActivo } from '../../data/estadoLocal';
+import { obtenerLocalApi, guardarHorarioApi, mensajeApi } from '../../data/venueApi';
 
 const PASO = 30; // minutos entre franjas
 const FORMATO = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -61,10 +62,30 @@ function CampoHora({ valor, deshabilitado, cambiado, error, onChange, onFocus })
 
 /* ---------- pantalla ---------- */
 export default function HorarioAtencion() {
-  const guardado = useHorario(); // horario guardado (compartido, no se pierde al cambiar de pestaña)
-  const [dias, setDias] = useState(() => copiar(guardado)); // lo que estás editando
+  const idLocal = useLocalActivo();
+  const [guardado, setGuardado] = useState([]);
+  const [dias, setDias] = useState([]);
   const [diaVista, setDiaVista] = useState(4); // Viernes
   const [guardadoOk, setGuardadoOk] = useState(false);
+  const [carga, setCarga] = useState('Cargando horario…');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let activo = true;
+    setCarga('Cargando horario…');
+    obtenerLocalApi(idLocal).then(venue => {
+      if (!activo) return;
+      const nombres = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+      const lista = nombres.map((dia, indice) => {
+        const item = venue.schedules?.find(s => Number(s.weekday) === indice + 1);
+        return { dia, abierto: Boolean(item && !item.is_closed), apertura: item?.opens_at?.slice(0, 5) || '08:00', cierre: item?.closes_at?.slice(0, 5) || '17:00' };
+      });
+      setGuardado(lista);
+      setDias(copiar(lista));
+      setCarga('');
+      setError('');
+    }).catch(e => { if (activo) setCarga(`No se pudo cargar el horario: ${mensajeApi(e)}`); });
+    return () => { activo = false; };
+  }, [idLocal]);
 
   const hayCambios = JSON.stringify(dias) !== JSON.stringify(guardado);
   const hayErrores = dias.some(filaInvalida);
@@ -80,10 +101,20 @@ export default function HorarioAtencion() {
     setGuardadoOk(false);
   };
 
-  const guardar = () => {
-    guardarHorario(dias); // aquí irá el fetch al backend
-    setGuardadoOk(true);
+  const guardar = async () => {
+    setError('');
+    try {
+      await guardarHorarioApi(idLocal, dias.map((dia, i) => ({
+        weekday: i + 1, is_closed: !dia.abierto,
+        opens_at: dia.abierto ? dia.apertura : null,
+        closes_at: dia.abierto ? dia.cierre : null,
+      })));
+      setGuardado(copiar(dias));
+      setGuardadoOk(true);
+    } catch (e) { setError(mensajeApi(e)); }
   };
+
+  if (carga) return <div className="page-head" role="status">{carga}</div>;
 
   /* ----- vista previa del día seleccionado ----- */
   const d = dias[diaVista];
@@ -112,6 +143,7 @@ export default function HorarioAtencion() {
   return (
     <>
       <div className="page-head">
+        {error && <p className="np-error" role="alert">{error}</p>}
         <div>
           <div className="crumb">Local › Horario de atención</div>
           <h1 className="page-title">Horario de atención</h1>

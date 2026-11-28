@@ -1,5 +1,7 @@
 // src/widgets/MenusTopbar.jsx
-import { usePerfilesLocales } from '../data/perfilLocal';
+import { usePerfilesLocales, cargarPerfilesApi } from '../data/perfilLocal';
+import { sincronizarEstadoVenue } from '../data/estadoLocal';
+import { mensajeApi } from '../data/venueApi';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -36,6 +38,13 @@ function useMenu() {
 
 export function SelectorLocal() {
   const { abierto, setAbierto, ref } = useMenu();
+  const [carga, setCarga] = useState('Cargando locales…');
+  useEffect(() => {
+    cargarPerfilesApi().then(venues => {
+      venues.forEach(sincronizarEstadoVenue);
+      setCarga('');
+    }).catch(error => setCarga(`No se pudieron cargar los locales: ${mensajeApi(error)}`));
+  }, []);
 
   const localId = useLocalActivo();
   const estados = useEstadosLocales();
@@ -53,6 +62,8 @@ export function SelectorLocal() {
     cambiarLocalActivo(id);
     setAbierto(false);
   };
+
+  if (carga) return <div className="tb-wrap" role="status">{carga}</div>;
 
   return (
     <div className="tb-wrap" ref={ref}>

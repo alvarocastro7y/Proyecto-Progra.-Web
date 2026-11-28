@@ -1,8 +1,11 @@
 // src/pages/local/PerfilLocal.jsx
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { rutaLocal } from '../../routes/localRoutes';
 import { ESTADOS_LOCAL, useEstadoLocal, useLocalActivo } from '../../data/estadoLocal';
-import { usePerfilLocal, MAX_GALERIA } from '../../data/perfilLocal';
+import { usePerfilLocal, sincronizarPerfilVenue, MAX_GALERIA } from '../../data/perfilLocal';
+import { sincronizarEstadoVenue } from '../../data/estadoLocal';
+import { obtenerLocalApi, mensajeApi } from '../../data/venueApi';
 
 export default function PerfilLocal() {
   const navigate = useNavigate();
@@ -10,7 +13,20 @@ export default function PerfilLocal() {
 const idLocal = useLocalActivo();
 const perfil = usePerfilLocal(idLocal);
 const estado = useEstadoLocal(idLocal);
+const [carga, setCarga] = useState('Cargando perfil…');
+useEffect(() => {
+  let activo = true;
+  setCarga('Cargando perfil…');
+  obtenerLocalApi(idLocal).then(venue => {
+    if (!activo) return;
+    sincronizarPerfilVenue(venue);
+    sincronizarEstadoVenue(venue);
+    setCarga('');
+  }).catch(error => { if (activo) setCarga(`No se pudo cargar el perfil: ${mensajeApi(error)}`); });
+  return () => { activo = false; };
+}, [idLocal]);
   const actual = ESTADOS_LOCAL.find((e) => e.id === estado);
+  if (carga) return <div className="page-head" role="status">{carga}</div>;
   return (
 <>
               <div className="page-head">

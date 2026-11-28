@@ -3,6 +3,7 @@ import { leerDemo, guardarDemo, escucharDemo } from './persistenciaDemo';
 // Datos del perfil del local, compartidos entre PerfilLocal y EditarPerfil (de ejemplo; luego vendrán del backend).
 // Las fotos de ejemplo están en public/assets/img; las que sube el encargado son temporales.
 import { useSyncExternalStore } from 'react';
+import { obtenerLocalApi, obtenerLocalesApi } from './venueApi';
 
 export const MAX_GALERIA = 4;
 
@@ -186,3 +187,36 @@ export function usePerfilesLocales() {
   );
 }
 //Consultar los perfiles de los cuatro locales juntos.
+
+export function sincronizarPerfilVenue(venue) {
+  const id = Number(venue.id);
+  perfiles = {
+    ...perfiles,
+    [id]: {
+      nombre: venue.business_name,
+      ubicacion: venue.campus_location || '',
+      sede: 'Campus Universidad de Lima',
+      ruc: venue.ruc || '',
+      descripcion: venue.description || '',
+      correo: venue.email || '',
+      telefono: venue.phone || '',
+      preparacion: `${venue.pickup_slot_minutes || 0} minutos`,
+      calificacion: 'Sin calificaciones',
+      logo: venue.logo_url,
+      galeria: (venue.photos || []).map(foto => foto.url),
+      fotos: venue.photos || [],
+    },
+  };
+  listeners.forEach(listener => listener());
+  return perfiles[id];
+}
+
+export async function cargarPerfilApi(idLocal) {
+  return sincronizarPerfilVenue(await obtenerLocalApi(idLocal));
+}
+
+export async function cargarPerfilesApi() {
+  const venues = await obtenerLocalesApi();
+  venues.forEach(sincronizarPerfilVenue);
+  return venues;
+}
