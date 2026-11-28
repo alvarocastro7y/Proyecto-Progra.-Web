@@ -1,0 +1,220 @@
+<!-- views/comensal/cuenta.ejs  (mockup 1.6 · Mi cuenta) -->
+<% layout("layouts/comensal") %>
+
+<%
+  // Variables que envía el controlador:
+  //   correo          → correo institucional (no editable)
+  //   datos           → { nombres, apellidos, telefono }
+  //   erroresDatos    → errores del formulario "Datos personales"
+  //   erroresPassword → errores del formulario "Cambiar contraseña"
+  //   okDatos / okPassword → mensaje verde después de guardar
+  const ed = erroresDatos;
+  const ep = erroresPassword;
+%>
+
+<section class="cb-cuenta">
+
+  <!-- Migas de pan -->
+  <nav class="cb-crumb" aria-label="Ruta de navegación">
+    <a href="/comensal/locales">Inicio</a> &rsaquo; <strong>Mi cuenta</strong>
+  </nav>
+
+  <h1 class="cb-cuenta-titulo">Mi cuenta</h1>
+
+  <div class="row g-4 align-items-start">
+
+    <!-- ============ Datos personales ============ -->
+    <div class="col-lg-8">
+      <div class="cb-cuenta-card">
+        <h2>Datos personales</h2>
+
+        <form action="/comensal/cuenta/datos" method="POST" id="formDatos" onsubmit="guardarDatos(event)" novalidate>
+          <div class="row g-3">
+            <!-- Nombres -->
+            <div class="col-md-6">
+              <label for="txtNombres" class="cb-label">Nombres</label>
+              <input type="text" class="cb-input <%= ed.nombres ? 'is-invalid' : '' %>"
+                     id="txtNombres" name="nombres" value="<%= datos.nombres %>" maxlength="50" autocomplete="given-name">
+              <div class="invalid-feedback" id="errNombres"><%= ed.nombres || '' %></div>
+            </div>
+
+            <!-- Apellidos -->
+            <div class="col-md-6">
+              <label for="txtApellidos" class="cb-label">Apellidos</label>
+              <input type="text" class="cb-input <%= ed.apellidos ? 'is-invalid' : '' %>"
+                     id="txtApellidos" name="apellidos" value="<%= datos.apellidos %>" maxlength="50" autocomplete="family-name">
+              <div class="invalid-feedback" id="errApellidos"><%= ed.apellidos || '' %></div>
+            </div>
+
+            <!-- Correo: readonly + sin name, así no se envía ni se puede cambiar -->
+            <div class="col-md-6">
+              <label for="txtCorreo" class="cb-label">Correo institucional</label>
+              <input type="email" class="cb-input" id="txtCorreo" value="<%= correo %>" readonly>
+              <p class="cb-help">No editable.</p>
+            </div>
+
+            <!-- Teléfono -->
+            <div class="col-md-6">
+              <label for="txtTelefono" class="cb-label">Teléfono</label>
+              <input type="tel" class="cb-input <%= ed.telefono ? 'is-invalid' : '' %>"
+                     id="txtTelefono" name="telefono" value="<%= datos.telefono %>" maxlength="11" autocomplete="tel">
+              <p class="cb-help">Lo usamos para avisarte cuando tu pedido esté listo.</p>
+              <div class="invalid-feedback" id="errTelefono"><%= ed.telefono || '' %></div>
+            </div>
+          </div>
+
+          <!-- Botones: Descartar recarga la página con los datos guardados -->
+          <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+            <a href="/comensal/cuenta" class="cb-btn cb-btn-light">Descartar</a>
+            <button type="submit" class="cb-btn cb-btn-primary" id="btnGuardar">Guardar cambios</button>
+          </div>
+        </form>
+
+        <% if (okDatos) { %>
+          <div class="cb-alert-ok" role="status">✓ <%= okDatos %></div>
+        <% } %>
+      </div>
+    </div>
+
+
+    <!-- ============ Cambiar contraseña ============ -->
+    <div class="col-lg-4">
+      <div class="cb-cuenta-card">
+        <h2>Cambiar contraseña</h2>
+
+        <form action="/comensal/cuenta/password" method="POST" id="formPassword" onsubmit="cambiarPassword(event)" novalidate>
+          <label for="txtActual" class="cb-label">Contraseña actual</label>
+          <input type="password" class="cb-input <%= ep.actual ? 'is-invalid' : '' %>"
+                 id="txtActual" name="actual" autocomplete="current-password">
+          <div class="invalid-feedback" id="errActual"><%= ep.actual || '' %></div>
+
+          <label for="txtNueva" class="cb-label">Nueva contraseña</label>
+          <input type="password" class="cb-input <%= ep.password ? 'is-invalid' : '' %>"
+                 id="txtNueva" name="password" autocomplete="new-password">
+          <div class="invalid-feedback" id="errNueva"><%= ep.password || '' %></div>
+
+          <label for="txtConfirmar" class="cb-label">Confirmar contraseña</label>
+          <input type="password" class="cb-input <%= ep.confirmar ? 'is-invalid' : '' %>"
+                 id="txtConfirmar" name="confirmar" autocomplete="new-password">
+          <div class="invalid-feedback" id="errConfirmar"><%= ep.confirmar || '' %></div>
+
+          <button type="submit" class="cb-btn cb-btn-outline w-100 mt-3" id="btnPassword">Actualizar contraseña</button>
+        </form>
+
+        <% if (okPassword) { %>
+          <div class="cb-alert-ok" role="status">✓ <%= okPassword %></div>
+        <% } %>
+
+        <p class="cb-beneficios-nota cb-aviso-local">
+          Al cambiar la contraseña se cierran las demás sesiones abiertas con tu cuenta.
+        </p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+
+<script>
+  // ---------- Datos personales ----------
+  function guardarDatos(evento) {
+    let nombres   = document.getElementById("txtNombres").value.trim();
+    let apellidos = document.getElementById("txtApellidos").value.trim();
+    let telefono  = document.getElementById("txtTelefono").value.replaceAll(" ", "");
+
+    let soloLetras = /^[A-Za-zÁÉÍÓÚáéíóúÑñÜü ]+$/;  // letras, tildes, ñ y espacios
+    let hayErrores = false;
+    limpiarErrores("formDatos");
+
+    if (nombres == "") {
+      marcarError("txtNombres", "errNombres", "Ingresa tus nombres.");
+      hayErrores = true;
+    } else if (!soloLetras.test(nombres)) {
+      marcarError("txtNombres", "errNombres", "Usa solo letras.");
+      hayErrores = true;
+    }
+
+    if (apellidos == "") {
+      marcarError("txtApellidos", "errApellidos", "Ingresa tus apellidos.");
+      hayErrores = true;
+    } else if (!soloLetras.test(apellidos)) {
+      marcarError("txtApellidos", "errApellidos", "Usa solo letras.");
+      hayErrores = true;
+    }
+
+    if (!/^9[0-9]{8}$/.test(telefono)) {
+      marcarError("txtTelefono", "errTelefono", "Ingresa un celular de 9 dígitos que empiece con 9.");
+      hayErrores = true;
+    }
+
+    if (hayErrores) {
+      evento.preventDefault(); // detiene el envío del formulario
+    } else {
+      let btnGuardar = document.getElementById("btnGuardar");
+      btnGuardar.disabled = true;
+      btnGuardar.innerHTML = "Guardando…";
+    }
+  }
+
+
+  // ---------- Cambiar contraseña ----------
+  function cambiarPassword(evento) {
+    let actual    = document.getElementById("txtActual").value;
+    let nueva     = document.getElementById("txtNueva").value;
+    let confirmar = document.getElementById("txtConfirmar").value;
+
+    let hayErrores = false;
+    limpiarErrores("formPassword");
+
+    // Si la actual es correcta solo lo sabe el servidor; aquí solo se revisa que no esté vacía
+    if (actual == "") {
+      marcarError("txtActual", "errActual", "Ingresa tu contraseña actual.");
+      hayErrores = true;
+    }
+
+    if (nueva.length < 8 || !/[A-Z]/.test(nueva) || !/[0-9]/.test(nueva)) {
+      marcarError("txtNueva", "errNueva", "No cumple: mínimo 8 caracteres, una mayúscula y un número.");
+      hayErrores = true;
+    } else if (nueva == actual) {
+      marcarError("txtNueva", "errNueva", "La nueva contraseña debe ser distinta de la actual.");
+      hayErrores = true;
+    }
+
+    if (confirmar == "") {
+      marcarError("txtConfirmar", "errConfirmar", "Repite tu contraseña.");
+      hayErrores = true;
+    } else if (confirmar != nueva) {
+      marcarError("txtConfirmar", "errConfirmar", "Las contraseñas no coinciden.");
+      hayErrores = true;
+    }
+
+    if (hayErrores) {
+      evento.preventDefault();
+    } else {
+      let btnPassword = document.getElementById("btnPassword");
+      btnPassword.disabled = true;
+      btnPassword.innerHTML = "Actualizando…";
+    }
+  }
+
+
+  // ---------- Funciones de apoyo ----------
+  function marcarError(idCampo, idError, mensaje) {
+    document.getElementById(idCampo).classList.add("is-invalid");
+    document.getElementById(idError).innerHTML = mensaje;
+  }
+
+  // Quita los errores solo del formulario indicado
+  function limpiarErrores(idFormulario) {
+    let campos = document.querySelectorAll("#" + idFormulario + " .is-invalid");
+    campos.forEach(campo => campo.classList.remove("is-invalid"));
+  }
+
+  // Si el usuario vuelve atrás con el navegador, se restablecen los botones
+  window.addEventListener("pageshow", function () {
+    document.getElementById("btnGuardar").disabled = false;
+    document.getElementById("btnGuardar").innerHTML = "Guardar cambios";
+    document.getElementById("btnPassword").disabled = false;
+    document.getElementById("btnPassword").innerHTML = "Actualizar contraseña";
+  });
+</script>

@@ -1,0 +1,304 @@
+<!-- views/website/registro-local.ejs  (mockup 1.4 · Registro de local) -->
+<% layout("layouts/access") %>
+
+<%
+  // Variables que envía el controlador:
+  //   datos   → lo que el usuario ya escribió
+  //   errores → un mensaje por campo, por ejemplo { ruc: 'Ya hay un local registrado con este RUC.' }
+  //   sedes   → opciones del select de sede
+  //   enviado → true cuando la solicitud se guardó bien (se muestra la confirmación)
+  const d = (typeof datos !== 'undefined' && datos) ? datos : {};
+  const e = (typeof errores !== 'undefined' && errores) ? errores : {};
+%>
+
+<section class="cb-registro cb-registro-local">
+
+  <!-- Migas de pan -->
+  <nav class="cb-crumb" aria-label="Ruta de navegación">
+    <a href="/">Inicio</a> &rsaquo; <strong>Registrar mi local</strong>
+  </nav>
+
+  <div class="cb-registro-card">
+
+  <% if (enviado) { %>
+    <!-- ============ Solicitud enviada ============ -->
+    <div class="cb-enviado">
+      <span class="cb-enviado-icono" aria-hidden="true">✓</span>
+      <h1>Solicitud enviada</h1>
+      <p class="cb-muted mb-1">
+        Recibimos los datos de <strong><%= d.nombreComercial %></strong> (RUC <%= d.ruc %>).
+      </p>
+      <p class="cb-muted">
+        Un administrador revisará el RUC y la ubicación declarada. Te escribiremos a
+        <strong><%= d.correo %></strong> cuando tu local quede habilitado.
+      </p>
+      <a href="/" class="cb-btn cb-btn-primary">Volver al inicio</a>
+    </div>
+
+  <% } else { %>
+    <div class="row g-4">
+
+      <!-- ============ Formulario ============ -->
+      <div class="col-lg-8">
+        <h1>Registra tu local</h1>
+        <p class="cb-muted small mb-1">Validaremos tus datos antes de publicar tu carta en el directorio del campus.</p>
+
+        <!-- novalidate: desactiva los avisos del navegador, las validaciones las hace la función registrarLocal() -->
+        <form action="/registro-local" method="POST" id="formLocal" onsubmit="registrarLocal(event)" novalidate>
+
+          <div class="row g-3">
+            <!-- Nombre comercial -->
+            <div class="col-md-6">
+              <label for="txtNombre" class="cb-label">Nombre comercial</label>
+              <input type="text" class="cb-input <%= e.nombreComercial ? 'is-invalid' : '' %>"
+                     id="txtNombre" name="nombreComercial" value="<%= d.nombreComercial || '' %>"
+                     placeholder="Sanguchería del pabellón E" maxlength="60" autocomplete="organization">
+              <div class="invalid-feedback" id="errNombre"><%= e.nombreComercial || '' %></div>
+            </div>
+
+            <!-- RUC -->
+            <div class="col-md-6">
+              <label for="txtRuc" class="cb-label">RUC</label>
+              <input type="text" class="cb-input <%= e.ruc ? 'is-invalid' : '' %>"
+                     id="txtRuc" name="ruc" value="<%= d.ruc || '' %>"
+                     placeholder="20512345678" maxlength="11" inputmode="numeric">
+              <div class="invalid-feedback" id="errRuc"><%= e.ruc || '' %></div>
+            </div>
+
+            <!-- Sede -->
+            <div class="col-md-6">
+              <label for="cboSede" class="cb-label">Sede</label>
+              <select class="form-select cb-input <%= e.sede ? 'is-invalid' : '' %>" id="cboSede" name="sede">
+                <option value="">Selecciona una sede</option>
+                <% sedes.forEach(function (s) { %>
+                  <option value="<%= s %>" <%= (d.sede || sedes[0]) === s ? 'selected' : '' %>><%= s %></option>
+                <% }) %>
+              </select>
+              <div class="invalid-feedback" id="errSede"><%= e.sede || '' %></div>
+            </div>
+
+            <!-- Ubicación en el campus -->
+            <div class="col-md-6">
+              <label for="txtUbicacion" class="cb-label">Ubicación en el campus</label>
+              <input type="text" class="cb-input <%= e.ubicacion ? 'is-invalid' : '' %>"
+                     id="txtUbicacion" name="ubicacion" value="<%= d.ubicacion || '' %>"
+                     placeholder="Pabellón E, primer piso" maxlength="80">
+              <div class="invalid-feedback" id="errUbicacion"><%= e.ubicacion || '' %></div>
+            </div>
+
+            <!-- Correo de contacto -->
+            <div class="col-md-6">
+              <label for="txtCorreo" class="cb-label">Correo de contacto</label>
+              <input type="email" class="cb-input <%= e.correo ? 'is-invalid' : '' %>"
+                     id="txtCorreo" name="correo" value="<%= d.correo || '' %>"
+                     placeholder="sangucheriae@ulima.edu.pe" autocomplete="email">
+              <div class="invalid-feedback" id="errCorreo"><%= e.correo || '' %></div>
+            </div>
+
+            <!-- Teléfono -->
+            <div class="col-md-6">
+              <label for="txtTelefono" class="cb-label">Teléfono</label>
+              <input type="tel" class="cb-input <%= e.telefono ? 'is-invalid' : '' %>"
+                     id="txtTelefono" name="telefono" value="<%= d.telefono || '' %>"
+                     placeholder="912 445 780" maxlength="11" autocomplete="tel">
+              <div class="invalid-feedback" id="errTelefono"><%= e.telefono || '' %></div>
+            </div>
+
+            <!-- Contraseña (nunca se vuelve a rellenar por seguridad) -->
+            <div class="col-md-6">
+              <label for="txtPassword" class="cb-label">Contraseña</label>
+              <input type="password" class="cb-input <%= e.password ? 'is-invalid' : '' %>"
+                     id="txtPassword" name="password" autocomplete="new-password">
+              <div class="invalid-feedback" id="errPassword"><%= e.password || '' %></div>
+            </div>
+
+            <!-- Confirmar contraseña -->
+            <div class="col-md-6">
+              <label for="txtConfirmar" class="cb-label">Confirmar contraseña</label>
+              <input type="password" class="cb-input <%= e.confirmar ? 'is-invalid' : '' %>"
+                     id="txtConfirmar" name="confirmar" autocomplete="new-password">
+              <div class="invalid-feedback" id="errConfirmar"><%= e.confirmar || '' %></div>
+            </div>
+          </div>
+
+          <!-- Autorización -->
+          <div class="form-check">
+            <input class="form-check-input <%= e.autorizacion ? 'is-invalid' : '' %>" type="checkbox"
+                   id="chkAutorizacion" name="autorizacion" value="1" <%= d.autorizacion ? 'checked' : '' %>>
+            <label class="form-check-label" for="chkAutorizacion">
+              Declaro que cuento con la autorización de la Universidad para operar este concesionario.
+            </label>
+            <div class="invalid-feedback" id="errAutorizacion"><%= e.autorizacion || '' %></div>
+          </div>
+
+          <!-- Botones -->
+          <div class="d-flex flex-wrap justify-content-end gap-2">
+            <a href="/" class="cb-btn cb-btn-light">Cancelar</a>
+            <button type="submit" class="cb-btn cb-btn-primary" id="btnEnviar">Enviar solicitud</button>
+          </div>
+
+        </form>
+      </div>
+
+
+      <!-- ============ Columna derecha: logotipo y aviso ============ -->
+      <div class="col-lg-4">
+        <span class="cb-label mt-0">Logotipo del local</span>
+
+        <!-- Vista previa del logotipo (cuadrado 1:1) -->
+        <div class="cb-logo-slot" id="boxLogo">
+          <span id="txtLogo">logotipo 1:1</span>
+          <img id="imgLogo" class="d-none" alt="Vista previa del logotipo">
+        </div>
+
+        <!-- El input de archivo está oculto: el botón "Subir imagen" lo abre -->
+        <input type="file" id="fileLogo" accept="image/png, image/jpeg, image/webp" class="d-none" onchange="previsualizarLogo()">
+        <button type="button" class="cb-btn cb-btn-outline w-100 mt-3"
+                onclick="document.getElementById('fileLogo').click()">Subir imagen</button>
+        <div class="cb-error" id="errLogo"></div>
+
+        <p class="cb-beneficios-nota cb-aviso-local">
+          Tras el registro un administrador revisa el RUC y la ubicación declarada.
+          Recibirás un correo cuando tu local quede habilitado para publicar su carta y recibir pedidos.
+        </p>
+      </div>
+
+    </div>
+  <% } %>
+
+  </div>
+</section>
+
+
+<script>
+  // Se ejecuta al presionar "Enviar solicitud", antes de enviar el formulario al servidor
+  function registrarLocal(evento) {
+    let nombre      = document.getElementById("txtNombre").value.trim();
+    let ruc         = document.getElementById("txtRuc").value.replaceAll(" ", "");
+    let sede        = document.getElementById("cboSede").value;
+    let ubicacion   = document.getElementById("txtUbicacion").value.trim();
+    let correo      = document.getElementById("txtCorreo").value.trim();
+    let telefono    = document.getElementById("txtTelefono").value.replaceAll(" ", "");
+    let password    = document.getElementById("txtPassword").value;
+    let confirmar   = document.getElementById("txtConfirmar").value;
+    let autorizacion = document.getElementById("chkAutorizacion").checked;
+
+    let hayErrores = false;
+    limpiarErrores();
+
+    // Nombre comercial
+    if (nombre == "") {
+      marcarError("txtNombre", "errNombre", "Ingresa el nombre comercial.");
+      hayErrores = true;
+    } else if (nombre.length < 3) {
+      marcarError("txtNombre", "errNombre", "Debe tener al menos 3 caracteres.");
+      hayErrores = true;
+    }
+
+    // RUC: 11 dígitos que empiezan con 10 (persona natural) o 20 (empresa)
+    if (!/^(10|20)[0-9]{9}$/.test(ruc)) {
+      marcarError("txtRuc", "errRuc", "El RUC tiene 11 dígitos y empieza con 10 o 20.");
+      hayErrores = true;
+    }
+
+    // Sede
+    if (sede == "") {
+      marcarError("cboSede", "errSede", "Selecciona una sede.");
+      hayErrores = true;
+    }
+
+    // Ubicación
+    if (ubicacion == "") {
+      marcarError("txtUbicacion", "errUbicacion", "Indica dónde está el local dentro del campus.");
+      hayErrores = true;
+    }
+
+    // Correo de contacto: algo@algo.algo
+    if (correo == "") {
+      marcarError("txtCorreo", "errCorreo", "Ingresa un correo de contacto.");
+      hayErrores = true;
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      marcarError("txtCorreo", "errCorreo", "El correo no tiene un formato válido.");
+      hayErrores = true;
+    }
+
+    // Teléfono
+    if (!/^9[0-9]{8}$/.test(telefono)) {
+      marcarError("txtTelefono", "errTelefono", "Ingresa un celular de 9 dígitos que empiece con 9.");
+      hayErrores = true;
+    }
+
+    // Contraseña
+    if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+      marcarError("txtPassword", "errPassword", "No cumple: mínimo 8 caracteres, una mayúscula y un número.");
+      hayErrores = true;
+    }
+
+    // Confirmar contraseña
+    if (confirmar == "") {
+      marcarError("txtConfirmar", "errConfirmar", "Repite tu contraseña.");
+      hayErrores = true;
+    } else if (confirmar != password) {
+      marcarError("txtConfirmar", "errConfirmar", "Las contraseñas no coinciden.");
+      hayErrores = true;
+    }
+
+    // Autorización
+    if (!autorizacion) {
+      marcarError("chkAutorizacion", "errAutorizacion", "Debes declarar que cuentas con la autorización.");
+      hayErrores = true;
+    }
+
+    if (hayErrores) {
+      evento.preventDefault(); // detiene el envío del formulario
+    } else {
+      let btnEnviar = document.getElementById("btnEnviar");
+      btnEnviar.disabled = true;
+      btnEnviar.innerHTML = "Enviando…";
+    }
+  }
+
+  // Muestra la imagen elegida dentro del cuadro, sin subirla todavía
+  function previsualizarLogo() {
+    let archivo = document.getElementById("fileLogo").files[0];
+    let errLogo = document.getElementById("errLogo");
+    errLogo.innerHTML = "";
+
+    if (!archivo) return;
+
+    if (!archivo.type.startsWith("image/")) {
+      errLogo.innerHTML = "El archivo debe ser una imagen (PNG, JPG o WEBP).";
+      return;
+    }
+    if (archivo.size > 2 * 1024 * 1024) {
+      errLogo.innerHTML = "La imagen no debe pesar más de 2 MB.";
+      return;
+    }
+
+    // URL temporal que apunta al archivo de la computadora del usuario
+    let imgLogo = document.getElementById("imgLogo");
+    imgLogo.src = URL.createObjectURL(archivo);
+    imgLogo.classList.remove("d-none");
+    document.getElementById("txtLogo").classList.add("d-none");
+    document.getElementById("boxLogo").classList.add("tiene-imagen");
+  }
+
+  function marcarError(idCampo, idError, mensaje) {
+    document.getElementById(idCampo).classList.add("is-invalid");
+    document.getElementById(idError).innerHTML = mensaje;
+  }
+
+  function limpiarErrores() {
+    let campos = document.querySelectorAll("#formLocal .is-invalid");
+    campos.forEach(campo => campo.classList.remove("is-invalid"));
+  }
+
+  // Si el usuario vuelve atrás con el navegador, se restablece el botón
+  window.addEventListener("pageshow", function () {
+    let btnEnviar = document.getElementById("btnEnviar");
+    if (btnEnviar) {
+      btnEnviar.disabled = false;
+      btnEnviar.innerHTML = "Enviar solicitud";
+    }
+  });
+</script>

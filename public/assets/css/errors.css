@@ -1,0 +1,78 @@
+/* public/assets/css/errors.css */
+/* ===== Coffee Break · páginas de error (pegar en /dist/css/web.css) ===== */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600&display=swap');
+
+:root {
+  --primary: #D6402F;
+  --primary-dark: #AB3024;
+  --primary-soft: #FCEAE7;
+  --accent: #5B9B2E;
+  --bg: #FFFBF8;
+  --surface: #FFFFFF;
+  --border: #EFE2DC;
+  --text: #261915;
+  --text-muted: #7C6960;
+  --success: #5B9B2E;
+  --warning: #B7791F;
+  --danger: #B4322B;
+  --info: #3B6FA8;
+}
+
+body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; }
+
+.error-page {
+  min-height: 60vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1rem;
+  text-align: center;
+}
+.error-page__inner { max-width: 440px; }
+
+.error-icon {
+  width: 52px; height: 52px; margin: 0 auto 1rem;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font: 600 1.25rem 'Poppins', sans-serif;
+}
+.error-icon--403 { color: var(--primary-dark); }
+
+.error-eyebrow {
+  font: 600 0.6875rem/1 'Inter', sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--primary);
+  margin-bottom: .5rem;
+}
+.error-eyebrow--403 { color: var(--primary-dark); }
+
+.error-title {
+  font: 600 1.75rem/2rem 'Poppins', sans-serif;
+  color: var(--text);
+  margin-bottom: .5rem;
+}
+.error-text {
+  font: 400 .875rem/1.4rem 'Inter', sans-serif;
+  color: var(--text-muted);
+  margin-bottom: 1.25rem;
+}
+.error-text a { color: inherit; }
+
+.error-actions { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; }
+
+.btn-cp {
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border-radius: 12px;
+  font: 600 .875rem 'Inter', sans-serif;
+  display: inline-flex; align-items: center; justify-content: center;
+  text-decoration: none;
+  transition: background .15s, border-color .15s;
+}
+.btn-cp-primary { background: var(--primary); color: #fff; border: 1px solid var(--primary); }
+.btn-cp-primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); color: #fff; }
+.btn-cp-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.btn-cp-secondary:hover { border-color: var(--primary); color: var(--primary); }

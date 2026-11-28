@@ -1,0 +1,43 @@
+<!-- views/partials/_navbar.ejs (cabecera pública · visitante) -->
+<nav class="navbar navbar-expand-lg sticky-top cb-navbar">
+
+  <!-- container-fluid + px-3/px-lg-4: los elementos quedan cerca de las esquinas -->
+  <div class="container-fluid px-3 px-lg-4">
+
+    <a class="navbar-brand d-flex align-items-center" href="/">
+      <!-- aquí irá el logo de CoffeeBreak -->
+      <img src="/assets/img/CoffeeBreak.png" alt="CoffeeBreak" height="20" width="110">
+    </a>
+
+    <button class="navbar-toggler"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#navbarContent"
+            aria-controls="navbarContent"
+            aria-expanded="false"
+            aria-label="Abrir menú">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="navbarContent">
+
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+        <li class="nav-item">
+          <a class="nav-link cb-navlink" href="/locales">Locales</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link cb-navlink" href="/#como-funciona">Cómo funciona</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link cb-navlink <%= (typeof currentPage !== "undefined" && currentPage === "registro-local") ? "is-active" : "" %>" href="/registro-local">Registrar mi local</a>
+        </li>
+      </ul>
+
+      <div class="d-flex gap-2">
+        <a href="/login" class="cb-btn cb-btn-outline">Iniciar sesión</a>
+        <a href="/registro" class="cb-btn cb-btn-primary">Crear cuenta</a>
+      </div>
+
+    </div>
+  </div>
+</nav>

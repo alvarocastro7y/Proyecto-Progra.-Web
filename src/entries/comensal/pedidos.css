@@ -1,0 +1,43 @@
+/* src/entries/comensal/pedidos.css - pantallas de HU-4 */
+.hu4-pagina { min-height: 55vh; }
+.hu4-columnas { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.hu4-tarjeta, .hu4-vacio { background: #fff; border: 1px solid var(--hu3-borde); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
+.hu4-tarjeta > p, .hu4-ayuda { color: var(--hu3-muted); font-size: .88rem; }
+.hu4-tarjeta label, .hu4-filtros label { display: flex; flex-direction: column; gap: 7px; font-size: .85rem; font-weight: 600; }
+.hu4-tarjeta select, .hu4-filtros input, .hu4-filtros select { min-height: 42px; border: 1px solid #d9cbc3; border-radius: 8px; padding: 8px 12px; background: #fff; color: #201916; font: inherit; }
+.hu4-tarjeta select { width: 100%; margin: 8px 0; }
+.hu4-tarjeta small { display: block; color: var(--hu3-muted); font-size: .8rem; margin-top: 5px; }
+.hu4-item { display: flex; justify-content: space-between; gap: 18px; border-top: 1px solid var(--hu3-borde); padding: 14px 0; font-size: .9rem; }
+.hu4-item > strong { white-space: nowrap; }
+.hu4-total { display: flex; justify-content: space-between; border-top: 2px solid var(--hu3-borde); padding: 16px 0; font-size: 1.1rem; }
+.hu4-boton { width: 100%; margin-top: 10px; }
+.hu4-error { color: #a9211b; background: #fff2ef; border-radius: 8px; padding: 10px 12px; font-size: .85rem; }
+.hu4-aviso { background: #fff4dc; border: 1px solid #e9cb93; color: #754411; border-radius: 10px; padding: 14px 16px; margin: 14px 0; }
+.hu4-exito { display: flex; gap: 12px; flex-wrap: wrap; background: #eaf3e4; color: #2d6522; border-radius: 10px; padding: 15px 18px; margin-bottom: 20px; }
+.hu4-filtros { display: flex; flex-wrap: wrap; gap: 14px; padding: 18px; border: 1px solid var(--hu3-borde); border-radius: 14px; background: #fff; margin-bottom: 18px; }
+.hu4-filtros label { min-width: 170px; }
+.hu4-lista { display: grid; gap: 14px; }
+.hu4-pedido { margin-bottom: 0; }
+.hu4-pedido-cabecera, .hu4-detalle-cabecera { display: flex; justify-content: space-between; align-items: start; gap: 18px; }
+.hu4-pedido-cabecera h2 { margin-top: 10px; }
+.hu4-estado { display: inline-block; border-radius: 20px; padding: 5px 11px; font-size: .75rem; font-weight: 700; color: #7c4b16; background: #fff1d8; }
+.hu4-estado.listo, .hu4-estado.entregado { color: #286327; background: #e6f3e6; }
+.hu4-estado.rechazado, .hu4-estado.cancelado, .hu4-estado.no_recogido { color: #944037; background: #f9e9e6; }
+.hu4-acciones { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin-top: 18px; }
+.hu4-enlace { color: #b63021; border: 0; background: none; padding: 8px 0; font: 600 .86rem 'Inter', sans-serif; cursor: pointer; text-decoration: underline; }
+.hu4-enlace.peligro { color: #a9211b; }
+.hu4-detalle-cabecera { background: #fff; border: 1px solid var(--hu3-borde); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
+.hu4-detalle-cabecera h1 { margin: 8px 0; font-size: 2rem; }
+.hu4-hora { text-align: right; display: flex; flex-direction: column; gap: 4px; }
+.hu4-hora strong { font-size: 1.5rem; }
+.hu4-pasos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; list-style: none; padding: 0; margin: 20px 0 0; }
+.hu4-pasos li { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #9b8b82; text-align: center; font-size: .82rem; }
+.hu4-pasos li span { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #d9cbc3; display: grid; place-items: center; }
+.hu4-pasos li.hecho { color: #2d6522; font-weight: 700; }
+.hu4-pasos li.hecho span { color: #fff; background: #3f8839; border-color: #3f8839; }
+.hu4-resumen-periodo { display: flex; gap: 60px; }
+.hu4-resumen-periodo > div { display: flex; flex-direction: column; gap: 7px; }
+.hu4-resumen-periodo strong { font-size: 1.4rem; }
+.hu4-vacio { text-align: center; padding: 42px 20px; }
+@media (max-width: 800px) { .hu4-columnas { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .hu4-detalle-cabecera { flex-direction: column; } .hu4-hora { text-align: left; } .hu4-pasos { grid-template-columns: repeat(2, 1fr); } .hu4-filtros label { width: 100%; } }

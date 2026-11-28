@@ -1,0 +1,45 @@
+<!-- views/404.ejs -->
+<% layout("layouts/comensal") %>
+<% const esComensal = typeof session !== "undefined" && session && session.role === "comensal"; %>
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404 | Página no encontrada | Coffee Break</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/dist/css/web.css">
+</head>
+<body>
+
+  <!-- TODO: aquí irá la cabecera (layout) -->
+
+  <main class="error-page">
+    <div class="error-page__inner">
+
+      <div class="error-icon" aria-hidden="true">?</div>
+
+      <p class="error-eyebrow">Error 404 · Página no encontrada</p>
+
+      <h1 class="error-title">No encontramos esta página</h1>
+
+      <p class="error-text">
+        El enlace pudo cambiar o el producto ya no está en la carta del local.
+        Busca en el directorio o vuelve al inicio.
+      </p>
+
+      <div class="error-actions">
+        <a href="/" class="btn-cp btn-cp-primary">Ir al inicio</a>
+        <a href="<%= esComensal ? "/comensal/locales" : "/locales" %>" class="btn-cp btn-cp-secondary">Buscar un local</a>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- TODO: aquí irá el pie de página (layout) -->
+
+</body>
+</html>
+

@@ -1,0 +1,146 @@
+<!-- views/website/login.ejs  (mockup 1.2 · Inicio de sesión) -->
+<% layout("layouts/access") %>
+
+<%
+  // Variables que envía el controlador (pueden no existir la primera vez)
+  const hayError     = typeof mensaje !== 'undefined' && mensaje;
+  const detalleError = (typeof detalle !== 'undefined' && detalle) ? detalle : 'Verifica tus datos e inténtalo otra vez.';
+  const correoValor  = typeof correo !== 'undefined' ? correo : '';
+  // Mensaje verde que llega con req.flash('success', ...) (por ejemplo, al crear la cuenta)
+  const exito        = (typeof successMessage !== 'undefined' && successMessage.length) ? successMessage[0] : '';
+%>
+
+<section class="cb-login">
+  <div class="row g-0">
+
+    <!-- ============ Panel izquierdo ============ -->
+    <div class="col-lg-6 cb-login-left">
+      <div class="cb-login-copy">
+        <h1>Tu pedido listo a la hora que elijas</h1>
+
+        <p>
+          Ingresa con tu correo institucional para pedir en los locales
+          del campus y seguir tus pedidos en curso.
+        </p>
+
+        <div class="cb-img-slot cb-login-img">
+          <!-- aquí va la foto del pedido en el mostrador -->
+          <img
+            src="/assets/img/pedido_mostrador.jpg"
+            alt="Pedido listo en el mostrador de una cafetería del campus"
+            width="460"
+            height="190"
+          >
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ============ Panel derecho: formulario ============ -->
+    <div class="col-lg-6 cb-login-right">
+      <div class="cb-login-card">
+
+        <h2>Inicia sesión</h2>
+
+        <% if (exito) { %>
+          <div class="cb-alert-ok" role="status"><%= exito %></div>
+        <% } %>
+
+        <!-- Alerta: siempre existe, pero está oculta (d-none) si no hay error.
+             El servidor la muestra con su mensaje y el JavaScript de abajo también. -->
+        <div class="cb-alert-error <% if (!hayError) { %> d-none <% } %>" role="alert" id="alertMessage">
+          <strong><%= hayError ? mensaje : '' %></strong>
+          <%= hayError ? detalleError : '' %>
+        </div>
+
+        <!-- novalidate: desactiva los avisos del navegador, las validaciones las hace la función ingresar() -->
+        <form action="/login" method="POST" id="formLogin" onsubmit="ingresar(event)" novalidate>
+
+          <label for="txtCorreo" class="cb-label">Correo institucional o usuario</label>
+          <input
+            type="text"
+            class="cb-input"
+            id="txtCorreo"
+            name="correo"
+            placeholder="tucorreo@aloe.ulima.edu.pe"
+            value="<%= correoValor %>"
+            autocomplete="username"
+            autofocus
+          >
+
+          <label for="txtPassword" class="cb-label">Contraseña</label>
+          <input
+            type="password"
+            class="cb-input"
+            id="txtPassword"
+            name="password"
+            placeholder="Ingresa tu contraseña"
+            autocomplete="current-password"
+          >
+
+          <div class="d-flex justify-content-between align-items-center my-3">
+            <label class="cb-check">
+              <input type="checkbox" name="recordarme" value="1">
+              Recordarme
+            </label>
+
+            <a href="/reset-password" class="cb-link">¿Olvidaste tu contraseña?</a>
+          </div>
+
+          <button type="submit" class="cb-btn cb-btn-primary w-100" id="btnIngresar">
+            Ingresar
+          </button>
+
+        </form>
+
+        <p class="text-center small cb-muted mt-3 mb-0">
+          ¿No tienes cuenta?
+          <a href="/registro" class="cb-link">Crear cuenta</a>
+        </p>
+
+      </div>
+    </div>
+
+  </div>
+</section>
+
+
+<script>
+  // Se ejecuta al presionar "Ingresar", antes de enviar el formulario al servidor
+  function ingresar(evento) {
+    let correo = document.getElementById("txtCorreo").value.trim();
+    let password = document.getElementById("txtPassword").value;
+
+    if (correo == "" || password == "") {
+      evento.preventDefault(); // detiene el envío del formulario
+      mostrarError("Completa tu correo y tu contraseña.", "Ambos campos son obligatorios.");
+    } else if (correo.toLowerCase() !== "eduardocuba" && !correo.endsWith("@aloe.ulima.edu.pe") && !correo.endsWith("@ulima.edu.pe")) {
+      evento.preventDefault();
+      mostrarError("Usa tu correo institucional.", "O ingresa con tu usuario de administrador.");
+    } else {
+      // Todo completo: se deja enviar el formulario y el servidor revisa la contraseña
+      let btnIngresar = document.getElementById("btnIngresar");
+      btnIngresar.disabled = true;
+      btnIngresar.innerHTML = "Ingresando…";
+    }
+  }
+
+  function mostrarError(mensaje, detalle) {
+    let alertMessage = document.getElementById("alertMessage");
+
+    alertMessage.classList.remove("d-none");
+    alertMessage.innerHTML = "<strong>" + mensaje + "</strong> " + detalle;
+
+    // A los 5 segundos se vuelve a ocultar
+    setTimeout(() => {
+      alertMessage.classList.add("d-none");
+    }, 5000);
+  }
+
+  // Si el usuario vuelve atrás con el navegador, se restablece el botón
+  window.addEventListener("pageshow", function () {
+    let btnIngresar = document.getElementById("btnIngresar");
+    btnIngresar.disabled = false;
+    btnIngresar.innerHTML = "Ingresar";
+  });
+</script>

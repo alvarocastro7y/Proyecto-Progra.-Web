@@ -1,0 +1,39 @@
+<!-- views/layouts/website.ejs -->
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" type="image/x-icon" href="/Coffee_Icono.ico">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <!-- Fuentes de CoffeeBreak -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+
+  <!-- CSS compilado por Vite -->
+  <link rel="stylesheet" href="/dist/css/index.css">
+  <link rel="stylesheet" href="/dist/css/web.css">
+  <link rel="stylesheet" href="/dist/css/bootstrap.bundle.css">
+  <link rel="stylesheet" href="/assets/css/errors.css">
+
+  <!-- CSS propio de CoffeeBreak (archivo estático). Debe ir DESPUÉS de los anteriores -->
+  <link rel="stylesheet" href="/assets/css/coffeebreak.css">
+
+  <title><%= title %></title>
+</head>
+
+<body class="d-flex flex-column min-vh-100 m-0 p-0">
+
+  <%- include("partials/_navbar") %>
+
+  <main class="flex-grow-1 w-100 m-0 p-0">
+    <%- body %>
+  </main>
+
+  <%- include("partials/_footer") %>
+
+  <!-- JavaScript (Bootstrap) compilado por Vite -->
+  <script type="module" src="/dist/js/web.js"></script>
+</body>
+</html>

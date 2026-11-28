@@ -1,0 +1,32 @@
+/* src/entries/comensal/comensal.css */
+/* Pie del comensal (pegar en el CSS del comensal) */
+.footer-comensal {
+  background: #261915;            /* text */
+  color: #fff;
+  margin-top: auto;
+}
+.footer-comensal__inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.25rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem 1.5rem;
+}
+.footer-comensal__links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+  font: 400 .75rem/1 'Inter', sans-serif;
+}
+.footer-comensal__brand { font: 600 .8125rem 'Poppins', sans-serif; }
+.footer-comensal a { color: #fff; text-decoration: none; }
+.footer-comensal a:hover { color: #FCEAE7; text-decoration: underline; }
+.footer-comensal__copy {
+  font: 400 .75rem 'Inter', sans-serif;
+  color: #7C6960;                 /* text-muted */
+}
+

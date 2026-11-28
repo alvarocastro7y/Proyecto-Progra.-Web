@@ -1,0 +1,314 @@
+@startuml
+!define table(x) entity x << (T,#FFAAAA) >>
+!define primary_key(x) <b><color:red>x</color></b>
+!define foreign_key(x) <color:blue>x</color>
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam ranksep 80
+skinparam nodesep 60
+skinparam entityFontSize 10
+skinparam entityFontStyle bold
+skinparam entityBackgroundColor #FEFECE
+skinparam entityBorderColor #A80036
+
+' =========================
+' HU-1: CUENTA Y ACCESO
+' =========================
+
+entity "profiles" as profiles {
+  * id : INT
+  --
+  name : VARCHAR(30)
+  created : DATETIME
+  updated : DATETIME
+}
+
+entity "users" as users {
+  * id : INT
+  --
+  email : VARCHAR(45)
+  password : VARCHAR(100)
+  reset_token : VARCHAR(100)
+  reset_token_expires : DATETIME
+  verification_token : VARCHAR(100)
+  email_verified_at : DATETIME
+  failed_attempts : INT
+  locked_until : DATETIME
+  is_blocked : BOOLEAN
+  created : DATETIME
+  updated : DATETIME
+  profile_id : INT
+}
+
+entity "diners" as diners {
+  * id : INT
+  --
+  names : VARCHAR(45)
+  last_names : VARCHAR(100)
+  phone : VARCHAR(15)
+  user_id : INT
+  created : DATETIME
+  updated : DATETIME
+}
+
+entity "logs" as logs {
+  * id : INT
+  --
+  user_id : INT
+  description : VARCHAR(100)
+  created : DATETIME
+}
+
+' =========================
+' HU-2: LOCAL Y CARTA
+' =========================
+
+entity "campus_sites" as campus_sites {
+  * id : INT
+  --
+  name : VARCHAR(40)
+}
+
+entity "venue_statuses" as venue_statuses {
+  * id : INT
+  --
+  name : VARCHAR(30)
+}
+
+entity "venues" as venues {
+  * id : INT
+  --
+  business_name : VARCHAR(60)
+  ruc : VARCHAR(11)
+  email : VARCHAR(45)
+  phone : VARCHAR(15)
+  description : TEXT
+  campus_location : VARCHAR(100)
+  logo_url : VARCHAR(100)
+  pickup_slot_minutes : INT
+  campus_site_id : INT
+  venue_status_id : INT
+  user_id : INT
+  created : DATETIME
+  updated : DATETIME
+}
+
+entity "venue_photos" as venue_photos {
+  * id : INT
+  --
+  venue_id : INT
+  url : VARCHAR(100)
+}
+
+entity "venue_schedules" as venue_schedules {
+  * id : INT
+  --
+  venue_id : INT
+  weekday : TINYINT
+  opens_at : TIME
+  closes_at : TIME
+  is_closed : BOOLEAN
+}
+
+entity "categories" as categories {
+  * id : INT
+  --
+  venue_id : INT
+  name : VARCHAR(40)
+}
+
+entity "product_availabilities" as product_availabilities {
+  * id : INT
+  --
+  name : VARCHAR(30)
+}
+
+entity "products" as products {
+  * id : INT
+  --
+  name : VARCHAR(60)
+  description : TEXT
+  price : DECIMAL(10,2)
+  picture_url : VARCHAR(100)
+  prep_time_minutes : INT
+  sold_out_date : DATE
+  category_id : INT
+  availability_id : INT
+  created : DATETIME
+  updated : DATETIME
+  deleted_at : DATETIME
+}
+
+entity "product_option_groups" as product_option_groups {
+  * id : INT
+  --
+  product_id : INT
+  name : VARCHAR(40)
+  selection_type : VARCHAR(10)
+  is_required : BOOLEAN
+  max_choices : INT
+}
+
+entity "product_options" as product_options {
+  * id : INT
+  --
+  option_group_id : INT
+  name : VARCHAR(40)
+  extra_price : DECIMAL(10,2)
+}
+
+' =========================
+' HU-3 / HU-4: CARRITO Y PEDIDOS
+' =========================
+
+entity "order_statuses" as order_statuses {
+  * id : INT
+  --
+  name : VARCHAR(30)
+}
+
+entity "orders" as orders {
+  * id : INT
+  --
+  code : VARCHAR(10)
+  pickup_time : DATETIME
+  subtotal : DECIMAL(10,2)
+  total : DECIMAL(10,2)
+  rejection_reason : VARCHAR(200)
+  cancelled_at : DATETIME
+  delivered_at : DATETIME
+  diner_id : INT
+  venue_id : INT
+  order_status_id : INT
+  created : DATETIME
+  updated : DATETIME
+}
+
+entity "order_items" as order_items {
+  * id : INT
+  --
+  order_id : INT
+  product_id : INT
+  product_name : VARCHAR(60)
+  unit_price : DECIMAL(10,2)
+  quantity : INT
+  notes : VARCHAR(200)
+}
+
+entity "order_item_options" as order_item_options {
+  * id : INT
+  --
+  order_item_id : INT
+  product_option_id : INT
+  group_name : VARCHAR(40)
+  option_name : VARCHAR(40)
+  extra_price : DECIMAL(10,2)
+}
+
+' =========================
+' HU-5: BANDEJA DEL LOCAL
+' =========================
+
+entity "order_status_history" as order_status_history {
+  * id : INT
+  --
+  order_id : INT
+  order_status_id : INT
+  changed_by : INT
+  reason : VARCHAR(200)
+  created : DATETIME
+}
+
+' =========================
+' HU-6: VALORACIONES
+' =========================
+
+entity "venue_reviews" as venue_reviews {
+  * id : INT
+  --
+  order_id : INT
+  diner_id : INT
+  venue_id : INT
+  score : INT
+  comment : TEXT
+  created : DATETIME
+  updated : DATETIME
+}
+
+entity "product_reviews" as product_reviews {
+  * id : INT
+  --
+  venue_review_id : INT
+  order_item_id : INT
+  product_id : INT
+  diner_id : INT
+  score : INT
+  comment : TEXT
+  created : DATETIME
+  updated : DATETIME
+}
+
+' =========================
+' HU-7: METRICAS Y USUARIOS
+' =========================
+
+entity "user_blocks" as user_blocks {
+  * id : INT
+  --
+  user_id : INT
+  admin_id : INT
+  reason : VARCHAR(200)
+  is_active : BOOLEAN
+  created : DATETIME
+  lifted_at : DATETIME
+}
+
+' =========================
+' RELACIONES
+' =========================
+
+' Cuenta y acceso
+profiles ||--o{ users : "has"
+users ||--o| diners : "has"
+users ||--o{ venues : "manages"
+users ||--o{ logs : "has"
+users ||--o{ user_blocks : "blocked"
+users ||--o{ user_blocks : "blocks"
+
+' Local y carta
+campus_sites ||--o{ venues : "hosts"
+venue_statuses ||--o{ venues : "has"
+venues ||--o{ venue_photos : "has"
+venues ||--o{ venue_schedules : "has"
+venues ||--o{ categories : "has"
+categories ||--o{ products : "groups"
+product_availabilities ||--o{ products : "has"
+products ||--o{ product_option_groups : "has"
+product_option_groups ||--o{ product_options : "offers"
+
+' Pedidos
+diners ||--o{ orders : "places"
+venues ||--o{ orders : "receives"
+order_statuses ||--o{ orders : "has"
+orders ||--o{ order_items : "contains"
+products ||--o{ order_items : "ordered in"
+order_items ||--o{ order_item_options : "has"
+product_options ||--o{ order_item_options : "chosen in"
+
+' Bandeja / historial de estados
+orders ||--o{ order_status_history : "tracks"
+order_statuses ||--o{ order_status_history : "has"
+users ||--o{ order_status_history : "changes"
+
+' Valoraciones
+orders ||--o| venue_reviews : "reviewed in"
+diners ||--o{ venue_reviews : "writes"
+venues ||--o{ venue_reviews : "rated by"
+venue_reviews ||--o{ product_reviews : "includes"
+order_items ||--o| product_reviews : "reviewed in"
+products ||--o{ product_reviews : "rated by"
+diners ||--o{ product_reviews : "writes"
+
+@enduml

@@ -1,0 +1,114 @@
+<!-- views/partials/_navbar_comensal.ejs  (cabecera del comensal) -->
+<%
+  // ---- Datos del usuario (vienen de la sesión: middleware viewSession → `user`) ----
+  const nombreCompleto = (typeof user !== 'undefined' && user && user.nombre) ? user.nombre : 'Comensal';
+  const primerNombre   = nombreCompleto.split(' ')[0];
+  const iniciales      = nombreCompleto.split(' ').filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('');
+
+  // ---- Valores opcionales que puede enviar cada controlador ----
+  const paginaActual = (typeof currentPage !== 'undefined') ? currentPage : '';      // 'locales' | 'pedidos' | 'calificaciones' | 'cuenta'
+  const cantCarrito  = (typeof carritoCantidad !== 'undefined') ? carritoCantidad : 0;
+  const cantPedidos  = (typeof pedidosActivos  !== 'undefined') ? pedidosActivos  : 0;
+
+  // Datos de ejemplo: luego se reemplazan con los locales abiertos de la base de datos
+  const localesNav = (typeof localesActivos !== 'undefined') ? localesActivos : [
+    { id: 1, nombre: 'Cafetería Central' },
+    { id: 2, nombre: 'Sanguchería pabellón E' },
+    { id: 3, nombre: 'Café de Biblioteca' },
+    { id: 4, nombre: 'Juguería La Fuente' }
+  ];
+  const localActual = (typeof localActivo !== 'undefined') ? localActivo : localesNav[0];
+
+  const tabs = [
+    { key: 'locales',        texto: 'Locales',             href: '/comensal/locales' },
+    { key: 'pedidos',        texto: 'Mis pedidos',         href: '/comensal/pedidos',        badge: cantPedidos },
+    { key: 'calificaciones', texto: 'Mis calificaciones',  href: '/comensal/calificaciones' },
+    { key: 'cuenta',         texto: 'Mi cuenta',           href: '/comensal/cuenta' }
+  ];
+%>
+
+<header class="cbn">
+
+  <!-- ============ Fila superior ============ -->
+  <div class="cbn-top">
+
+    <a class="cbn-brand" href="/comensal/locales">
+      <!-- aquí va el logo de CoffeeBreak -->
+      <img src="/assets/img/CoffeeBreak.png" alt="CoffeeBreak" height="20" width="110">
+    </a>
+
+    <!-- Selector del local activo -->
+    <div class="dropdown">
+      <button
+        class="cbn-select dropdown-toggle"
+        type="button"
+        data-bs-toggle="dropdown"
+        aria-expanded="false"
+        aria-label="Cambiar local activo">
+        <span id="hu3-local-activo"></span>
+      </button>
+
+      <ul class="dropdown-menu cbn-menu">
+        <% localesNav.forEach(function (l) { %>
+          <li>
+            <a class="dropdown-item <%= l.id === localActual.id ? 'active' : '' %>"
+               href="/comensal/locales/<%= l.id %>">
+              <%= l.nombre %>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    </div>
+
+    <!-- Buscador -->
+    <form class="cbn-search" action="/comensal/locales" method="GET" role="search">
+      <input
+        type="search"
+        name="q"
+        placeholder="Buscar producto o local…"
+        aria-label="Buscar producto o local">
+    </form>
+
+    <!-- Carrito -->
+    <a href="/comensal/carrito" class="cbn-cart">
+      Carrito
+      <span id="hu3-carrito-contador"></span>
+    </a>
+
+    <!-- Menú de la cuenta -->
+    <div class="dropdown">
+      <button
+        class="cbn-user dropdown-toggle"
+        type="button"
+        data-bs-toggle="dropdown"
+        aria-expanded="false"
+        aria-label="Menú de la cuenta">
+        <span class="cbn-avatar" aria-hidden="true"><%= iniciales %></span>
+        <span class="cbn-user-name"><%= primerNombre %></span>
+      </button>
+
+      <ul class="dropdown-menu dropdown-menu-end cbn-menu">
+        <li><a class="dropdown-item" href="/comensal/cuenta">Mi cuenta</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="/sign-out">Cerrar sesión</a></li>
+      </ul>
+    </div>
+
+  </div>
+
+
+  <!-- ============ Pestañas de primer nivel ============ -->
+  <nav class="cbn-tabs" aria-label="Secciones del comensal">
+    <% tabs.forEach(function (t) { %>
+      <a href="<%= t.href %>"
+         class="cbn-tab <%= paginaActual === t.key ? 'is-active' : '' %>"
+         <%- paginaActual === t.key ? 'aria-current="page"' : '' %>>
+        <%= t.texto %>
+        <% if (t.badge > 0) { %>
+          <span class="cbn-tab-badge"><%= t.badge %></span>
+        <% } %>
+      </a>
+    <% }) %>
+  </nav>
+
+</header>

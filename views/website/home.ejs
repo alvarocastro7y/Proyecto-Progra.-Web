@@ -1,0 +1,155 @@
+<!-- views/website/home.ejs -->
+<% layout("layouts/website") %>
+
+<%
+  // Datos de ejemplo: luego se reemplazan con el JSON semilla / base de datos
+  const locales = [
+    { id: 1, nombre: 'Cafetería Central',      ubicacion: 'Pabellón A',         abre: '07:00', cierra: '19:00', prep: 12, abierto: true  },
+    { id: 2, nombre: 'Sanguchería pabellón E', ubicacion: 'Pabellón E',         abre: '08:00', cierra: '18:00', prep: 10, abierto: true  },
+    { id: 3, nombre: 'Café de Biblioteca',     ubicacion: 'Biblioteca, piso 1', abre: '08:00', cierra: '20:00', prep: 6,  abierto: true  },
+    { id: 4, nombre: 'Juguería La Fuente',     ubicacion: 'Patio central',      abre: '09:00', cierra: '18:00', prep: 8,  abierto: false }
+  ];
+  const productosPublicados = 18;
+%>
+
+<!-- ==================================================
+     1. PORTADA PRINCIPAL
+================================================== -->
+<section class="cb-hero">
+  <div class="container">
+    <div class="row align-items-center g-5">
+
+      <div class="col-lg-6">
+        <h1 class="mb-3">Pide antes, recoge sin hacer cola</h1>
+
+        <p class="fs-6 cb-muted mb-4">
+          Elige un local del campus, arma tu pedido con sus opciones
+          y escoge la hora de recojo. Pagas en el mostrador al recibirlo.
+        </p>
+
+        <!-- Buscador rápido -->
+        <form action="/locales" method="GET" class="cb-search" role="search">
+          <input
+            type="search"
+            name="q"
+            placeholder="Busca «sándwich» o «Cafetería Central»"
+            aria-label="Buscar productos o locales"
+          >
+          <button type="submit" class="cb-btn cb-btn-primary">Buscar</button>
+        </form>
+
+        <div class="cb-stats">
+          <span><%= locales.length %> locales en el campus</span>
+          <span><%= productosPublicados %> productos publicados</span>
+          <span>Recojo desde las 07:00</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="cb-img-slot cb-hero-img">
+          <!-- aquí va la foto principal del hero -->
+          <img src="/assets/img/mostrador.jpg" alt="Mostrador de una cafetería del campus" width="560" height="240">
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+
+<!-- ==================================================
+     2. LOCALES DEL CAMPUS
+================================================== -->
+<section class="pt-5 pb-3">
+  <div class="container">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h4 mb-0">Locales del campus</h2>
+      <a href="/locales" class="cb-link">Ver todos los locales →</a>
+    </div>
+
+    <div class="row g-4">
+      <% locales.forEach(function (local, i) { %>
+        <div class="col-6 col-lg-3">
+
+          <!-- Toda la tarjeta es un enlace a la carta del local -->
+          <a href="/locales/<%= local.id %>" class="cb-local <%= local.abierto ? '' : 'is-closed' %>">
+
+            <div class="cb-img-slot cb-local-img">
+              <!-- aquí va la foto del local -->
+              <img src="/assets/img/local-<%= i + 1 %>.jfif" alt="Foto de <%= local.nombre %>" width="300" height="112">
+            </div>
+
+            <div class="cb-local-body">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h3 class="cb-local-name"><%= local.nombre %></h3>
+                <span class="cb-badge <%= local.abierto ? 'cb-open' : 'cb-closed' %>">
+                  <%= local.abierto ? 'Abierto' : 'Cerrado' %>
+                </span>
+              </div>
+              <p class="cb-local-meta">
+                <%= local.ubicacion %> ·
+                <%= local.abierto ? (local.abre + ' a ' + local.cierra) : ('abre ' + local.abre) %> ·
+                <%= local.prep %> min
+              </p>
+            </div>
+
+          </a>
+        </div>
+      <% }) %>
+    </div>
+
+  </div>
+</section>
+
+
+<!-- ==================================================
+     3. CÓMO FUNCIONA
+================================================== -->
+<section id="como-funciona" class="pt-4 pb-3">
+  <div class="container">
+    <h2 class="visually-hidden">Cómo funciona</h2>
+
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="cb-step">
+          <span class="cb-step-num">1</span>
+          <h3>Elige tu local</h3>
+          <p>Revisa la carta del día, el precio y el tiempo de preparación.</p>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="cb-step">
+          <span class="cb-step-num">2</span>
+          <h3>Arma tu pedido</h3>
+          <p>Agrega productos con sus opciones, agregados y notas.</p>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="cb-step">
+          <span class="cb-step-num">3</span>
+          <h3>Recoge con tu código</h3>
+          <p>Dicta tu código en el mostrador y paga ahí mismo.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ==================================================
+     4. REGISTRO DE LOCALES
+================================================== -->
+<section class="pt-4 pb-5">
+  <div class="container">
+    <div class="cb-cta d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+      <div>
+        <h2>¿Atiendes un local en el campus?</h2>
+        <p>Publica tu carta y recibe pedidos anticipados con hora de recojo.</p>
+      </div>
+      <a href="/registro-local" class="cb-btn cb-btn-green">Registrar mi local</a>
+    </div>
+  </div>
+</section>

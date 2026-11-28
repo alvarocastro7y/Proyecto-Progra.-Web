@@ -1,0 +1,24 @@
+<!-- views/layouts/local.ejs -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" type="image/x-icon" href="/Coffee_Icono.ico">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= typeof title !== 'undefined' ? title : 'Panel del Local' %></title>
+  
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- CSS empaquetado por Vite -->
+  <link rel="stylesheet" href="/dist/css/local.css">
+</head>
+<body class="m-0 p-0 bg-light">
+
+  <!-- Aquí se inyecta views/local/home.ejs (el <div id="root"></div>) -->
+  <%- body %>
+
+  <!-- JS empaquetado por Vite (tu código React) -->
+  <script type="module" src="/dist/js/local.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,16 @@
+<!-- views/partials/_footer_comensal.ejs -->
+<footer class="footer-comensal">
+  <div class="footer-comensal__inner">
+
+    <div class="footer-comensal__links">
+      <strong class="footer-comensal__brand">Coffee Break</strong>
+      <a href="<%= (typeof session !== "undefined" && session && session.role === "comensal") ? "/comensal/locales" : "/locales" %>">Locales</a>
+      <a href="/#como-funciona">Cómo funciona</a>
+      <a href="/terminos">Términos del servicio</a>
+      <a href="mailto:coffeebreak@ulima.edu.pe">coffeebreak@ulima.edu.pe</a>
+    </div>
+
+    <span class="footer-comensal__copy">© Universidad de Lima</span>
+
+  </div>
+</footer>

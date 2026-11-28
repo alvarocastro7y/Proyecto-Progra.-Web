@@ -1,0 +1,227 @@
+<!-- views/website/registro.ejs  (mockup 1.3 · Crear cuenta de comensal) -->
+<% layout("layouts/access") %>
+
+<%
+  // Variables que envía el controlador:
+  //   datos   → lo que el usuario ya escribió (para no hacerle escribir todo de nuevo)
+  //   errores → un mensaje por campo, por ejemplo { correo: 'Ya existe una cuenta con este correo.' }
+  const d = (typeof datos !== 'undefined' && datos) ? datos : {};
+  const e = (typeof errores !== 'undefined' && errores) ? errores : {};
+%>
+
+<section class="cb-registro">
+
+  <!-- Migas de pan -->
+  <nav class="cb-crumb" aria-label="Ruta de navegación">
+    <a href="/">Inicio</a> &rsaquo; <strong>Crear cuenta</strong>
+  </nav>
+
+  <div class="row g-4 align-items-start">
+
+    <!-- ============ Formulario ============ -->
+    <div class="col-lg-7">
+      <div class="cb-registro-card">
+
+        <h1>Crea tu cuenta</h1>
+        <p class="cb-muted small mb-1">Solo se admiten correos de la Universidad de Lima.</p>
+
+        <!-- novalidate: desactiva los avisos del navegador, las validaciones las hace la función registrar() -->
+        <form action="/registro" method="POST" id="formRegistro" onsubmit="registrar(event)" novalidate>
+
+          <div class="row g-3">
+            <!-- Nombres -->
+            <div class="col-md-6">
+              <label for="txtNombres" class="cb-label">Nombres</label>
+              <input type="text" class="cb-input <%= e.nombres ? 'is-invalid' : '' %>"
+                     id="txtNombres" name="nombres" value="<%= d.nombres || '' %>"
+                     placeholder="Mateo Alonso" maxlength="50" autocomplete="given-name">
+              <div class="invalid-feedback" id="errNombres"><%= e.nombres || '' %></div>
+            </div>
+
+            <!-- Apellidos -->
+            <div class="col-md-6">
+              <label for="txtApellidos" class="cb-label">Apellidos</label>
+              <input type="text" class="cb-input <%= e.apellidos ? 'is-invalid' : '' %>"
+                     id="txtApellidos" name="apellidos" value="<%= d.apellidos || '' %>"
+                     placeholder="Rojas Ibáñez" maxlength="50" autocomplete="family-name">
+              <div class="invalid-feedback" id="errApellidos"><%= e.apellidos || '' %></div>
+            </div>
+
+            <!-- Correo institucional -->
+            <div class="col-12">
+              <label for="txtCorreo" class="cb-label">Correo institucional</label>
+              <input type="email" class="cb-input <%= e.correo ? 'is-invalid' : '' %>"
+                     id="txtCorreo" name="correo" value="<%= d.correo || '' %>"
+                     placeholder="nombre@aloe.ulima.edu.pe" autocomplete="email">
+              <p class="cb-help">Te enviaremos un enlace de verificación a este correo.</p>
+              <div class="invalid-feedback" id="errCorreo"><%= e.correo || '' %></div>
+            </div>
+
+            <!-- Contraseña (nunca se vuelve a rellenar por seguridad) -->
+            <div class="col-md-6">
+              <label for="txtPassword" class="cb-label">Contraseña</label>
+              <input type="password" class="cb-input <%= e.password ? 'is-invalid' : '' %>"
+                     id="txtPassword" name="password" autocomplete="new-password">
+              <p class="cb-help">Mínimo 8 caracteres, con una mayúscula y un número.</p>
+              <div class="invalid-feedback" id="errPassword"><%= e.password || '' %></div>
+            </div>
+
+            <!-- Confirmar contraseña -->
+            <div class="col-md-6">
+              <label for="txtConfirmar" class="cb-label">Confirmar contraseña</label>
+              <input type="password" class="cb-input <%= e.confirmar ? 'is-invalid' : '' %>"
+                     id="txtConfirmar" name="confirmar" autocomplete="new-password">
+              <div class="invalid-feedback" id="errConfirmar"><%= e.confirmar || '' %></div>
+            </div>
+
+            <!-- Teléfono -->
+            <div class="col-md-6">
+              <label for="txtTelefono" class="cb-label">Teléfono</label>
+              <input type="tel" class="cb-input <%= e.telefono ? 'is-invalid' : '' %>"
+                     id="txtTelefono" name="telefono" value="<%= d.telefono || '' %>"
+                     placeholder="987 654 321" maxlength="11" autocomplete="tel">
+              <p class="cb-help">Lo usamos para avisarte cuando tu pedido esté listo.</p>
+              <div class="invalid-feedback" id="errTelefono"><%= e.telefono || '' %></div>
+            </div>
+          </div>
+
+          <!-- Términos -->
+          <div class="form-check">
+            <input class="form-check-input <%= e.terminos ? 'is-invalid' : '' %>" type="checkbox"
+                   id="chkTerminos" name="terminos" value="1" <%= d.terminos ? 'checked' : '' %>>
+            <label class="form-check-label" for="chkTerminos">
+              Acepto los términos del servicio y el tratamiento de mis datos personales.
+            </label>
+            <div class="invalid-feedback" id="errTerminos"><%= e.terminos || '' %></div>
+          </div>
+
+          <!-- Botones -->
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="cb-btn cb-btn-primary" id="btnRegistrar">Crear cuenta</button>
+            <a href="/login" class="cb-btn cb-btn-light">Ya tengo cuenta</a>
+          </div>
+
+        </form>
+      </div>
+    </div>
+
+
+    <!-- ============ Panel derecho: beneficios ============ -->
+    <div class="col-lg-5">
+      <aside class="cb-beneficios">
+        <h2>Con tu cuenta puedes</h2>
+        <ul>
+          <li>Pedir con anticipación en los cinco locales del campus.</li>
+          <li>Elegir la hora de recojo y seguir el avance de tu pedido.</li>
+          <li>Repetir pedidos anteriores en un paso.</li>
+          <li>Calificar los locales y los productos que consumes.</li>
+        </ul>
+        <p class="cb-beneficios-nota">
+          El pago siempre se realiza en el punto de recojo. La plataforma no guarda datos de tarjetas.
+        </p>
+      </aside>
+    </div>
+
+  </div>
+</section>
+
+
+<script>
+  // Se ejecuta al presionar "Crear cuenta", antes de enviar el formulario al servidor
+  function registrar(evento) {
+    let nombres   = document.getElementById("txtNombres").value.trim();
+    let apellidos = document.getElementById("txtApellidos").value.trim();
+    let correo    = document.getElementById("txtCorreo").value.trim().toLowerCase();
+    let password  = document.getElementById("txtPassword").value;
+    let confirmar = document.getElementById("txtConfirmar").value;
+    let telefono  = document.getElementById("txtTelefono").value.replaceAll(" ", "");
+    let terminos  = document.getElementById("chkTerminos").checked;
+
+    let soloLetras = /^[A-Za-zÁÉÍÓÚáéíóúÑñÜü ]+$/;  // letras, tildes, ñ y espacios
+    let hayErrores = false;
+
+    limpiarErrores();
+
+    // Nombres
+    if (nombres == "") {
+      marcarError("txtNombres", "errNombres", "Ingresa tus nombres.");
+      hayErrores = true;
+    } else if (!soloLetras.test(nombres)) {
+      marcarError("txtNombres", "errNombres", "Usa solo letras.");
+      hayErrores = true;
+    }
+
+    // Apellidos
+    if (apellidos == "") {
+      marcarError("txtApellidos", "errApellidos", "Ingresa tus apellidos.");
+      hayErrores = true;
+    } else if (!soloLetras.test(apellidos)) {
+      marcarError("txtApellidos", "errApellidos", "Usa solo letras.");
+      hayErrores = true;
+    }
+
+    // Correo
+    if (correo == "") {
+      marcarError("txtCorreo", "errCorreo", "Ingresa tu correo institucional.");
+      hayErrores = true;
+    } else if (!correo.endsWith("@aloe.ulima.edu.pe") && !correo.endsWith("@ulima.edu.pe")) {
+      marcarError("txtCorreo", "errCorreo", "Debe terminar en @aloe.ulima.edu.pe o @ulima.edu.pe");
+      hayErrores = true;
+    }
+
+    // Contraseña
+    if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+      marcarError("txtPassword", "errPassword", "No cumple: mínimo 8 caracteres, una mayúscula y un número.");
+      hayErrores = true;
+    }
+
+    // Confirmar contraseña
+    if (confirmar == "") {
+      marcarError("txtConfirmar", "errConfirmar", "Repite tu contraseña.");
+      hayErrores = true;
+    } else if (confirmar != password) {
+      marcarError("txtConfirmar", "errConfirmar", "Las contraseñas no coinciden.");
+      hayErrores = true;
+    }
+
+    // Teléfono: celular peruano, 9 dígitos que empiezan con 9
+    if (!/^9[0-9]{8}$/.test(telefono)) {
+      marcarError("txtTelefono", "errTelefono", "Ingresa un celular de 9 dígitos que empiece con 9.");
+      hayErrores = true;
+    }
+
+    // Términos
+    if (!terminos) {
+      marcarError("chkTerminos", "errTerminos", "Debes aceptar los términos para continuar.");
+      hayErrores = true;
+    }
+
+    if (hayErrores) {
+      evento.preventDefault(); // detiene el envío del formulario
+    } else {
+      // Todo correcto: se envía al servidor, que vuelve a validar
+      let btnRegistrar = document.getElementById("btnRegistrar");
+      btnRegistrar.disabled = true;
+      btnRegistrar.innerHTML = "Creando cuenta…";
+    }
+  }
+
+  // Pone el campo en rojo (is-invalid de Bootstrap) y escribe el mensaje debajo
+  function marcarError(idCampo, idError, mensaje) {
+    document.getElementById(idCampo).classList.add("is-invalid");
+    document.getElementById(idError).innerHTML = mensaje;
+  }
+
+  // Quita todos los errores antes de volver a validar
+  function limpiarErrores() {
+    let campos = document.querySelectorAll("#formRegistro .is-invalid");
+    campos.forEach(campo => campo.classList.remove("is-invalid"));
+  }
+
+  // Si el usuario vuelve atrás con el navegador, se restablece el botón
+  window.addEventListener("pageshow", function () {
+    let btnRegistrar = document.getElementById("btnRegistrar");
+    btnRegistrar.disabled = false;
+    btnRegistrar.innerHTML = "Crear cuenta";
+  });
+</script>

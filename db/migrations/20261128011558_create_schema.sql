@@ -1,0 +1,241 @@
+-- migrate:up
+-- 1. ENTIDADES INDEPENDIENTES (CATÁLOGOS)
+
+CREATE TABLE profiles (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(30) NOT NULL,
+    created TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE campus_sites (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(40) NOT NULL
+);
+
+CREATE TABLE venue_statuses (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(30) NOT NULL
+);
+
+CREATE TABLE product_availabilities (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(30) NOT NULL
+);
+
+CREATE TABLE order_statuses (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(30) NOT NULL
+);
+-- 2. CUENTAS Y ACCESO
+
+CREATE TABLE users (
+    id SERIAL PRIMARY KEY,
+    email VARCHAR(45) UNIQUE NOT NULL,
+    password VARCHAR(100) NOT NULL,
+    reset_token VARCHAR(100),
+    reset_token_expires TIMESTAMP WITHOUT TIME ZONE,
+    verification_token VARCHAR(100),
+    email_verified_at TIMESTAMP WITHOUT TIME ZONE,
+    failed_attempts INT DEFAULT 0,
+    locked_until TIMESTAMP WITHOUT TIME ZONE,
+    is_blocked BOOLEAN DEFAULT FALSE,
+    created TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    profile_id INT NOT NULL REFERENCES profiles(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE diners (
+    id SERIAL PRIMARY KEY,
+    names VARCHAR(45) NOT NULL,
+    last_names VARCHAR(100) NOT NULL,
+    phone VARCHAR(15),
+    user_id INT UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE logs (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    description VARCHAR(100) NOT NULL,
+    created TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+-- 3. LOCALES
+
+CREATE TABLE venues (
+    id SERIAL PRIMARY KEY,
+    business_name VARCHAR(60) NOT NULL,
+    ruc VARCHAR(11) NOT NULL,
+    email VARCHAR(45),
+    phone VARCHAR(15),
+    description TEXT,
+    campus_location VARCHAR(100),
+    logo_url VARCHAR(100),
+    pickup_slot_minutes INT,
+    campus_site_id INT NOT NULL REFERENCES campus_sites(id) ON DELETE RESTRICT,
+    venue_status_id INT NOT NULL REFERENCES venue_statuses(id) ON DELETE RESTRICT,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    created TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE venue_photos (
+    id SERIAL PRIMARY KEY,
+    venue_id INT NOT NULL REFERENCES venues(id) ON DELETE CASCADE,
+    url VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE venue_schedules (
+    id SERIAL PRIMARY KEY,
+    venue_id INT NOT NULL REFERENCES venues(id) ON DELETE CASCADE,
+    weekday SMALLINT NOT NULL,
+    opens_at TIME,
+    closes_at TIME,
+    is_closed BOOLEAN DEFAULT FALSE
+);
+
+CREATE TABLE categories (
+    id SERIAL PRIMARY KEY,
+    venue_id INT NOT NULL REFERENCES venues(id) ON DELETE CASCADE,
+    name VARCHAR(40) NOT NULL
+);
+-- 4. PRODUCTOS Y OPCIONES
+
+CREATE TABLE products (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(60) NOT NULL,
+    description TEXT,
+    price DECIMAL(10,2) NOT NULL,
+    picture_url VARCHAR(100),
+    prep_time_minutes INT,
+    sold_out_date DATE,
+    category_id INT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+    availability_id INT NOT NULL REFERENCES product_availabilities(id) ON DELETE RESTRICT,
+    created TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP WITHOUT TIME ZONE
+);
+
+CREATE TABLE product_option_groups (
+    id SERIAL PRIMARY KEY,
+    product_id INT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    name VARCHAR(40) NOT NULL,
+    selection_type VARCHAR(10) NOT NULL,
+    is_required BOOLEAN DEFAULT FALSE,
+    max_choices INT
+);
+
+CREATE TABLE product_options (
+    id SERIAL PRIMARY KEY,
+    option_group_id INT NOT NULL REFERENCES product_option_groups(id) ON DELETE CASCADE,
+    name VARCHAR(40) NOT NULL,
+    extra_price DECIMAL(10,2) DEFAULT 0
+);
+-- 5. PEDIDOS
+
+CREATE TABLE orders (
+    id SERIAL PRIMARY KEY,
+    code VARCHAR(10) NOT NULL,
+    pickup_time TIMESTAMP WITHOUT TIME ZONE,
+    subtotal DECIMAL(10,2) NOT NULL,
+    total DECIMAL(10,2) NOT NULL,
+    rejection_reason VARCHAR(200),
+    cancelled_at TIMESTAMP WITHOUT TIME ZONE,
+    delivered_at TIMESTAMP WITHOUT TIME ZONE,
+    diner_id INT NOT NULL REFERENCES diners(id) ON DELETE RESTRICT,
+    venue_id INT NOT NULL REFERENCES venues(id) ON DELETE RESTRICT,
+    order_status_id INT NOT NULL REFERENCES order_statuses(id) ON DELETE RESTRICT,
+    created TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE order_items (
+    id SERIAL PRIMARY KEY,
+    order_id INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    product_id INT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+    product_name VARCHAR(60) NOT NULL,
+    unit_price DECIMAL(10,2) NOT NULL,
+    quantity INT NOT NULL,
+    notes VARCHAR(200)
+);
+
+CREATE TABLE order_item_options (
+    id SERIAL PRIMARY KEY,
+    order_item_id INT NOT NULL REFERENCES order_items(id) ON DELETE CASCADE,
+    product_option_id INT NOT NULL REFERENCES product_options(id) ON DELETE RESTRICT,
+    group_name VARCHAR(40) NOT NULL,
+    option_name VARCHAR(40) NOT NULL,
+    extra_price DECIMAL(10,2) NOT NULL
+);
+-- 6. HISTORIAL DE PEDIDOS
+
+CREATE TABLE order_status_history (
+    id SERIAL PRIMARY KEY,
+    order_id INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    order_status_id INT NOT NULL REFERENCES order_statuses(id) ON DELETE RESTRICT,
+    changed_by INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    reason VARCHAR(200),
+    created TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+-- 7. VALORACIONES
+
+CREATE TABLE venue_reviews (
+    id SERIAL PRIMARY KEY,
+    order_id INT UNIQUE NOT NULL REFERENCES orders(id) ON DELETE RESTRICT,
+    diner_id INT NOT NULL REFERENCES diners(id) ON DELETE RESTRICT,
+    venue_id INT NOT NULL REFERENCES venues(id) ON DELETE RESTRICT,
+    score INT NOT NULL,
+    comment TEXT,
+    created TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE product_reviews (
+    id SERIAL PRIMARY KEY,
+    venue_review_id INT NOT NULL REFERENCES venue_reviews(id) ON DELETE CASCADE,
+    order_item_id INT UNIQUE NOT NULL REFERENCES order_items(id) ON DELETE RESTRICT,
+    product_id INT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+    diner_id INT NOT NULL REFERENCES diners(id) ON DELETE RESTRICT,
+    score INT NOT NULL,
+    comment TEXT,
+    created TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+-- 8. BLOQUEOS DE USUARIOS
+
+CREATE TABLE user_blocks (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    admin_id INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    reason VARCHAR(200) NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    created TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    lifted_at TIMESTAMP WITHOUT TIME ZONE
+);
+
+
+-- migrate:down
+
+DROP TABLE IF EXISTS user_blocks CASCADE;
+DROP TABLE IF EXISTS product_reviews CASCADE;
+DROP TABLE IF EXISTS venue_reviews CASCADE;
+DROP TABLE IF EXISTS order_status_history CASCADE;
+DROP TABLE IF EXISTS order_item_options CASCADE;
+DROP TABLE IF EXISTS order_items CASCADE;
+DROP TABLE IF EXISTS orders CASCADE;
+DROP TABLE IF EXISTS product_options CASCADE;
+DROP TABLE IF EXISTS product_option_groups CASCADE;
+DROP TABLE IF EXISTS products CASCADE;
+DROP TABLE IF EXISTS categories CASCADE;
+DROP TABLE IF EXISTS venue_schedules CASCADE;
+DROP TABLE IF EXISTS venue_photos CASCADE;
+DROP TABLE IF EXISTS venues CASCADE;
+DROP TABLE IF EXISTS logs CASCADE;
+DROP TABLE IF EXISTS diners CASCADE;
+DROP TABLE IF EXISTS users CASCADE;
+DROP TABLE IF EXISTS order_statuses CASCADE;
+DROP TABLE IF EXISTS product_availabilities CASCADE;
+DROP TABLE IF EXISTS venue_statuses CASCADE;
+DROP TABLE IF EXISTS campus_sites CASCADE;
+DROP TABLE IF EXISTS profiles CASCADE;
