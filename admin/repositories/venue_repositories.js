@@ -2,7 +2,11 @@ import sequelize from '../../configs/database.js';
 import { Venue, VenuePhoto, VenueSchedule, VenueStatus } from '../models/index.js';
 
 export const list = () => Venue.findAll({
-  include: [{ model: VenueStatus, as: 'status' }, { model: VenuePhoto, as: 'photos' }],
+  include: [
+    { model: VenueStatus, as: 'status' },
+    { model: VenuePhoto, as: 'photos' },
+    { model: VenueSchedule, as: 'schedules' },
+  ],
   order: [['id', 'ASC']],
 });
 

@@ -5,7 +5,8 @@ import { soles } from '../../data/catalogo';
 import { FotoProducto, EstadoVacioCatalogo, rutaCarta, rutaProducto, ConfirmacionCatalogo } from '../../widgets/Catalogo';
 
 export function AlertasCarrito() {
-  const { lineas } = useCarrito();
+  const { lineas, catalogo } = useCarrito();
+  if (catalogo.cargando || catalogo.error) return null;
   const afectadas = lineas.filter(item => item.errores.length);
   if (!afectadas.length) return null;
   return <div className="hu3-contenedor hu3-alerta" role="alert"><strong>Tu carrito necesita una revisión.</strong> {afectadas.map(item => item.producto?.nombre || 'Producto retirado').join(', ')}: hay productos agotados, retirados u opciones que cambiaron. <Link to="/comensal/carrito">Revisar carrito</Link></div>;
@@ -17,6 +18,8 @@ export default function Carrito() {
   const [confirmacion, setConfirmacion] = useState(null);
   const [error, setError] = useState('');
   const local = carrito.lineas[0]?.local;
+  if (carrito.catalogo.cargando) return <div className="hu3-contenedor" role="status">Actualizando carrito…</div>;
+  if (carrito.catalogo.error) return <div className="hu3-contenedor hu3-error" role="alert">No se pudo verificar el carrito: {carrito.catalogo.error}</div>;
   if (!carrito.items.length) return <div className="hu3-contenedor"><h1>Tu carrito</h1><EstadoVacioCatalogo titulo="Tu carrito está vacío"><p>Explora los locales del campus y añade tu primer producto.</p><Link className="hu3-btn" to="/comensal/locales">Explorar locales</Link></EstadoVacioCatalogo></div>;
   const continuar = () => {
     if (!carrito.prepararConfirmacion()) return setError('No se puede continuar. Revisa la disponibilidad y las opciones de tus productos.');

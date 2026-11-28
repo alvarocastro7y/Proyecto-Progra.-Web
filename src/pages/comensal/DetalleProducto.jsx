@@ -46,6 +46,8 @@ function FormularioCompra({ producto, local, grupos }) {
 export default function DetalleProducto({ publico = false }) {
   const { idLocal, idProducto } = useParams();
   const catalogo = useCatalogo();
+  if (catalogo.cargando) return <div className="hu3-contenedor" role="status">Cargando producto…</div>;
+  if (catalogo.error) return <div className="hu3-contenedor hu3-error" role="alert">No se pudo cargar el producto: {catalogo.error}</div>;
   const local = catalogo.locales.find(item => String(item.id) === idLocal);
   const producto = catalogo.productos.find(item => String(item.id) === idProducto && String(item.idLocal) === idLocal && !item.retirado);
   if (!local || !producto) return <div className="hu3-contenedor"><EstadoVacioCatalogo titulo="Producto no encontrado"><p>El producto ya no está publicado o no pertenece a este local.</p><Link to={local ? rutaCarta(local.id, publico) : publico ? '/locales' : '/comensal/locales'}>Volver al catálogo</Link></EstadoVacioCatalogo></div>;

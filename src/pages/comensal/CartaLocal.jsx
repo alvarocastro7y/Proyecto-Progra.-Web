@@ -6,9 +6,11 @@ import { normalizar } from './ListaLocales';
 
 export default function CartaLocal({ publico = false }) {
   const { idLocal } = useParams();
-  const { locales, productos, categorias } = useCatalogo(idLocal);
+  const { locales, productos, categorias, cargando, error } = useCatalogo(idLocal);
   const [params, setParams] = useSearchParams();
   const local = locales.find(item => String(item.id) === idLocal);
+  if (cargando) return <div className="hu3-contenedor" role="status">Cargando carta…</div>;
+  if (error) return <div className="hu3-contenedor hu3-error" role="alert">No se pudo cargar la carta: {error}</div>;
   if (!local) return <div className="hu3-contenedor"><EstadoVacioCatalogo titulo="Local no encontrado"><Link to={publico ? '/locales' : '/comensal/locales'}>Volver a los locales</Link></EstadoVacioCatalogo></div>;
   const busqueda = params.get('q') || '';
   const categoria = params.get('categoria') || '';

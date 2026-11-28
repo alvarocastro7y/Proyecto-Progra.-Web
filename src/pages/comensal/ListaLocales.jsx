@@ -6,7 +6,7 @@ import { EstadoVacioCatalogo, rutaCarta } from '../../widgets/Catalogo';
 export const normalizar = texto => String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 export default function ListadoLocales({ publico = false }) {
-  const { locales, productos } = useCatalogo();
+  const { locales, productos, cargando, error } = useCatalogo();
   const [params, setParams] = useSearchParams();
   const busqueda = params.get('q') || '';
   const todos = params.get('todos') === '1';
@@ -27,8 +27,10 @@ export default function ListadoLocales({ publico = false }) {
       <label className="hu3-crecer">Buscar local o producto<input type="search" placeholder="Ej. Cafetería Central o café" value={busqueda} onChange={e => cambiar('q', e.target.value)} /></label>
       <label className="hu3-check"><input type="checkbox" checked={todos} onChange={e => cambiar('todos', e.target.checked ? '1' : '')} />Mostrar cerrados y suspendidos</label>
     </div>
-    <p className="hu3-resultados" role="status">{visibles.length} {visibles.length === 1 ? 'local encontrado' : 'locales encontrados'}</p>
-    {!visibles.length ? <EstadoVacioCatalogo titulo={busqueda ? 'No encontramos locales' : 'No hay locales disponibles ahora'}><p>{busqueda ? 'Prueba otro nombre o incluye los locales cerrados.' : 'Puede que hayan terminado su horario de atención. Revisa sus horarios para volver cuando abran.'}</p><button type="button" className="hu3-btn secundario" onClick={() => setParams({ todos: '1' })}>Ver todos los locales</button></EstadoVacioCatalogo> : <div className="hu3-grid-locales">
+    {cargando && <p className="hu3-resultados" role="status">Cargando locales…</p>}
+    {error && <p className="hu3-error" role="alert">No se pudo cargar el catálogo: {error}</p>}
+    {!cargando && !error && <p className="hu3-resultados" role="status">{visibles.length} {visibles.length === 1 ? 'local encontrado' : 'locales encontrados'}</p>}
+    {!cargando && !error && (!visibles.length ? <EstadoVacioCatalogo titulo={busqueda ? 'No encontramos locales' : 'No hay locales disponibles ahora'}><p>{busqueda ? 'Prueba otro nombre o incluye los locales cerrados.' : 'Puede que hayan terminado su horario de atención. Revisa sus horarios para volver cuando abran.'}</p><button type="button" className="hu3-btn secundario" onClick={() => setParams({ todos: '1' })}>Ver todos los locales</button></EstadoVacioCatalogo> : <div className="hu3-grid-locales">
       {visibles.map(local => {
         const abierto = franjasRecojo(local).length > 0;
         return <article className="hu3-local" key={local.id}>
@@ -42,6 +44,6 @@ export default function ListadoLocales({ publico = false }) {
           </div>
         </article>;
       })}
-    </div>}
+    </div>)}
   </section>;
 }

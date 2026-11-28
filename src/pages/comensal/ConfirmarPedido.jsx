@@ -16,6 +16,9 @@ export default function ConfirmarPedido() {
   const usuario = document.getElementById('root')?.dataset;
   const usuarioId = usuario?.usuarioId || 'demo';
 
+  if (carrito.catalogo.cargando) return <section className="hu3-contenedor" role="status">Verificando pedido…</section>;
+  if (carrito.catalogo.error) return <section className="hu3-contenedor hu3-error" role="alert">No se pudo verificar el pedido: {carrito.catalogo.error}</section>;
+
   if (!carrito.items.length) {
     return <section className="hu3-contenedor hu4-pagina">
       <h1>Confirmar pedido</h1>
