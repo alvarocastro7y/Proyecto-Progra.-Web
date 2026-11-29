@@ -5,7 +5,7 @@ import { validarPassword, validarNombres, validarCelular } from './validaciones.
 import { isDbEmailBlocked } from '../admin/repositories/admin_accounts_repository.js';
 import { databaseConfigured } from '../admin/repositories/admin_accounts_repository.js';
 import { conflicts, createApplication } from '../admin/repositories/admin_applications_repository.js';
-import { findLoginUser } from './auth_repository.js';
+import { createDiner, findLoginUser, setPasswordReset, findPasswordReset, consumePasswordReset } from './auth_repository.js';
 import { hashPassword, verifyPassword } from './passwords.js';
 
 export function home(req, res) {
@@ -69,7 +69,7 @@ export function registro(req, res) {
   });
 }
 
-export function registrar(req, res) {
+export async function registrar(req, res) {
   const body = req.body || {};   // en Express 5, si el formulario llega vacío req.body es undefined
 
   // 1. Leer y limpiar lo que llegó del formulario
@@ -95,18 +95,26 @@ export function registrar(req, res) {
     });
   }
 
-  // 4. Guardar al nuevo comensal (temporal: en la entrega 2 va a la base de datos con la contraseña cifrada)
-  USUARIOS.push({
-    id: USUARIOS.length + 1,
-    correo: datos.correo,
-    password,
-    nombre: `${datos.nombres} ${datos.apellidos}`,
-    nombres: datos.nombres,
-    apellidos: datos.apellidos,
-    telefono: datos.telefono,
-    rol: 'comensal',
-    creadoEn: new Date().toISOString()
-  });
+  // 4. Guardar cuenta y perfil de comensal en una sola transacción SQL.
+  if (!databaseConfigured()) {
+    return res.status(503).render('website/registro', {
+      title: 'Crear cuenta', datos, errores: { general: 'El registro requiere la base de datos.' }
+    });
+  }
+  try {
+    await createDiner({
+      email: datos.correo, passwordHash: hashPassword(password),
+      names: datos.nombres, lastNames: datos.apellidos, phone: datos.telefono,
+    });
+  } catch (error) {
+    const duplicate = (error?.parent?.code || error?.original?.code) === '23505';
+    if (!duplicate) console.error('[registro]', error);
+    return res.status(duplicate ? 400 : 503).render('website/registro', {
+      title: 'Crear cuenta', datos,
+      errores: duplicate ? { correo: 'Ya existe una cuenta con este correo.' }
+        : { general: 'No se pudo crear la cuenta. Inténtalo de nuevo más tarde.' },
+    });
+  }
 
   // 5. Mandarlo al login con un mensaje de éxito y su correo ya escrito
   req.flash('success', 'Tu cuenta fue creada. Ya puedes iniciar sesión.');
@@ -228,11 +236,12 @@ export async function ingresar(req, res) {
   const password = body.password || '';
 
   // Vuelve a mostrar el login con un mensaje de error
-  const fallo = (status, mensaje, detalle = null) =>
+  const fallo = (status, mensaje, detalle = null, tipoError = null) =>
     res.status(status).render('website/login', {
       title: 'Iniciar sesión',
       mensaje,
       detalle,
+      tipoError,
       correo
     });
 
@@ -249,16 +258,17 @@ export async function ingresar(req, res) {
   }
 
   // 3. Buscar al usuario
-  let usuario = USUARIOS.find(u => (u.correo === correo || u.usuario === correo) && u.password === password);
-  let source = 'memory';
-  if (!usuario && databaseConfigured()) {
+  let usuario = null;
+  const source = 'database';
+  if (databaseConfigured()) {
     try {
-      const dbUser = await findLoginUser(correo);
+      // El usuario corto del administrador de demostración apunta a su correo SQL.
+      const alias = USUARIOS.find(u => u.usuario === correo);
+      const dbUser = await findLoginUser(alias?.correo || correo);
       if (dbUser && verifyPassword(password, dbUser.password)) {
-        source = 'database';
         usuario = {
           id: Number(dbUser.id), correo: dbUser.email,
-          nombre: dbUser.venue_name || dbUser.email,
+          nombre: dbUser.display_name || dbUser.venue_name || dbUser.diner_name || dbUser.email,
           rol: { comensal: 'comensal', local: 'local', administrador: 'administrador' }[dbUser.profile],
           versionSesion: Number(dbUser.session_version || 0), bloqueado: dbUser.is_blocked,
         };
@@ -267,6 +277,8 @@ export async function ingresar(req, res) {
       console.error('[login] No se pudo consultar la cuenta:', error);
       return fallo(503, 'No se pudo verificar tu cuenta.', 'Inténtalo de nuevo más tarde.');
     }
+  } else {
+    return fallo(503, 'No se pudo verificar tu cuenta.', 'La base de datos no está configurada.');
   }
 
   if (!usuario) {
@@ -286,22 +298,20 @@ export async function ingresar(req, res) {
   }
 
   // Un bloqueo administrativo impide entrar incluso con contraseña correcta.
-  // Se comprueban tanto la cuenta temporal de HU-1 como su reflejo en SQL.
+  // El estado SQL es la fuente de verdad para todas las cuentas.
   if (usuario.estado === 'bloqueado' || usuario.bloqueado) {
-    return fallo(403, 'Tu cuenta está bloqueada.', 'Contacta con administración para solicitar una revisión.');
+    return fallo(403, 'Tu cuenta ha sido bloqueada', 'Por ahora no puedes iniciar sesión. Solicita al administrador que reactive tu cuenta.', 'bloqueo');
   }
   if (usuario.estado === 'rechazado') {
     return fallo(403, 'La solicitud de tu local fue rechazada.', usuario.motivoDecision || null);
   }
   try {
     if (await isDbEmailBlocked(usuario.correo)) {
-      return fallo(403, 'Tu cuenta está bloqueada.', 'Contacta con administración para solicitar una revisión.');
+      return fallo(403, 'Tu cuenta ha sido bloqueada', 'Por ahora no puedes iniciar sesión. Solicita al administrador que reactive tu cuenta.', 'bloqueo');
     }
   } catch (error) {
     console.error('[login] No se pudo verificar el bloqueo de la cuenta:', error);
-    // El login de demostración sigue disponible cuando la base está apagada.
-    // Los bloqueos hechos por el panel también se reflejan en USUARIOS.
-    if (source === 'database') return fallo(503, 'No se pudo verificar el estado de tu cuenta.', 'Inténtalo de nuevo más tarde.');
+    return fallo(503, 'No se pudo verificar el estado de tu cuenta.', 'Inténtalo de nuevo más tarde.');
   }
 
   // Un local recién registrado no entra hasta que el administrador lo habilite
@@ -359,11 +369,7 @@ export function localesPublicos(req, res) {
 //   Paso 3: GET  /reset-password/:token   → formulario de contraseña nueva
 //           POST /reset-password/:token   → guarda la contraseña nueva
 // ---------------------------------------------------------------
-const MINUTOS_ENLACE = 60;
-
-// Enlaces pendientes (temporal: en la entrega 2 van a la base de datos)
-// { 'a3f9...': { correo: 'mateo@aloe.ulima.edu.pe', expira: 1760000000000 } }
-const ENLACES_RECUPERACION = {};
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 function vistaReset(res, status, datos) {
   return res.status(status).render('website/reset-password', {
@@ -379,14 +385,9 @@ function vistaReset(res, status, datos) {
 }
 
 // Busca el enlace y comprueba que no haya expirado
-function enlaceValido(token) {
-  const enlace = ENLACES_RECUPERACION[token];
-  if (!enlace) return null;
-  if (Date.now() > enlace.expira) {
-    delete ENLACES_RECUPERACION[token];
-    return null;
-  }
-  return enlace;
+async function enlaceValido(token) {
+  if (!/^[a-f0-9]{48}$/.test(token || '')) return null;
+  return findPasswordReset(hashToken(token));
 }
 
 // Paso 1
@@ -395,7 +396,7 @@ export function resetPassword(req, res) {
 }
 
 // Paso 1 → Paso 2
-export function enviarEnlace(req, res) {
+export async function enviarEnlace(req, res) {
   const body = req.body || {};
   const correo = (body.correo || '').trim().toLowerCase();
 
@@ -411,10 +412,9 @@ export function enviarEnlace(req, res) {
 
   // 2. Si la cuenta existe, se genera un enlace secreto que vence en 60 minutos
   let enlaceDemo = null;
-  const usuario = USUARIOS.find(u => u.correo === correo);
-  if (usuario) {
-    const token = crypto.randomBytes(24).toString('hex');
-    ENLACES_RECUPERACION[token] = { correo, expira: Date.now() + MINUTOS_ENLACE * 60 * 1000 };
+  if (!databaseConfigured()) return vistaReset(res, 503, { paso: 1, correo, error: 'La base de datos no está disponible.' });
+  const token = crypto.randomBytes(24).toString('hex');
+  if (await setPasswordReset(correo, hashToken(token))) {
 
     // El proyecto no envía correos reales: el "correo" se simula en la consola del servidor
     const enlace = `/reset-password/${token}`;
@@ -428,8 +428,8 @@ export function enviarEnlace(req, res) {
 }
 
 // Paso 3: abrir el enlace
-export function nuevaPassword(req, res) {
-  const enlace = enlaceValido(req.params.token);
+export async function nuevaPassword(req, res) {
+  const enlace = await enlaceValido(req.params.token);
   if (!enlace) {
     return vistaReset(res, 400, { paso: 'invalido' });
   }
@@ -437,13 +437,13 @@ export function nuevaPassword(req, res) {
 }
 
 // Paso 3: guardar la contraseña nueva
-export function guardarPassword(req, res) {
+export async function guardarPassword(req, res) {
   const body = req.body || {};
   const password  = body.password || '';
   const confirmar = body.confirmar || '';
   const token = req.params.token;
 
-  const enlace = enlaceValido(token);
+  const enlace = await enlaceValido(token);
   if (!enlace) {
     return vistaReset(res, 400, { paso: 'invalido' });
   }
@@ -457,12 +457,11 @@ export function guardarPassword(req, res) {
   }
 
   // Se cambia la contraseña y el enlace deja de servir (solo se usa una vez)
-  const usuario = USUARIOS.find(u => u.correo === enlace.correo);
-  usuario.password = password;
-  delete ENLACES_RECUPERACION[token];
+  const correo = await consumePasswordReset(hashToken(token), hashPassword(password));
+  if (!correo) return vistaReset(res, 400, { paso: 'invalido' });
 
   req.flash('success', 'Tu contraseña fue actualizada. Ya puedes iniciar sesión.');
-  req.flash('correo', enlace.correo);
+  req.flash('correo', correo);
   return res.redirect('/login');
 }
 

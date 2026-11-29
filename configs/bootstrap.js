@@ -20,6 +20,45 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const FileStoreSession = FileStore(session);
 
+// En Windows, dos peticiones simultáneas pueden intentar guardar el mismo
+// archivo de sesión. Serializar por identificador evita esas escrituras solapadas.
+class LocalFileStore extends FileStoreSession {
+  constructor(options) {
+    super(options);
+    this.pendingWrites = new Map();
+  }
+
+  queue(sid, operation, callback) {
+    const pending = this.pendingWrites.get(sid) || [];
+    pending.push({ operation, callback });
+    this.pendingWrites.set(sid, pending);
+    if (pending.length > 1) return;
+    const run = () => {
+      pending[0].operation((error, ...result) => {
+        const finished = pending.shift();
+        if (pending.length) run();
+        else this.pendingWrites.delete(sid);
+        finished.callback?.(error, ...result);
+      });
+    };
+    run();
+  }
+
+  set(sid, value, callback) { this.queue(sid, done => super.set(sid, value, done), callback); }
+  touch(sid, value, callback) { this.queue(sid, done => super.touch(sid, value, done), callback); }
+  destroy(sid, callback) { this.queue(sid, done => super.destroy(sid, done), callback); }
+}
+
+function localSessionSecret(sessionPath) {
+  const file = path.join(sessionPath, '.session-secret');
+  try {
+    fs.writeFileSync(file, crypto.randomBytes(48).toString('hex'), { flag: 'wx', mode: 0o600 });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
+  return fs.readFileSync(file, 'utf8').trim();
+}
+
 dotenv.config();
 
 // Detectar si estamos en Vercel
@@ -80,7 +119,9 @@ export default function bootstrap(app) {
 
   // Configuración de la sesión
   const sessionConfig = {
-    secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
+    secret: process.env.SESSION_SECRET || (isVercel
+      ? crypto.randomBytes(32).toString('hex')
+      : localSessionSecret(sessionPath)),
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -91,11 +132,7 @@ export default function bootstrap(app) {
     }
   };
 
-  // En Windows el almacén de archivos falla a veces al renombrar sesiones
-  // mientras llegan varias peticiones; el almacén en memoria evita ese fallo local.
-  if (!isVercel && process.platform === 'win32') {
-    sessionConfig.store = new session.MemoryStore();
-  } else if (isVercel) {
+  if (isVercel) {
     // Crear directorio temporal si no existe
     if (!fs.existsSync('/tmp/sessions')) {
       fs.mkdirSync('/tmp/sessions', { recursive: true });
@@ -109,9 +146,9 @@ export default function bootstrap(app) {
     });
   } else {
     // En local, usar el path normal
-    sessionConfig.store = new FileStoreSession({
+    sessionConfig.store = new LocalFileStore({
       path: sessionPath,
-      retries: 0,
+      retries: 5,
       ttl: 60 * 60 * 24
     });
   }

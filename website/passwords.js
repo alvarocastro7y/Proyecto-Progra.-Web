@@ -1,13 +1,15 @@
-// Formato propio para nuevas cuentas: scrypt de Node, sal aleatoria y comparación constante.
+// Las cuentas nuevas usan bcrypt; scrypt sigue admitido para solicitudes anteriores.
 import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 
 export function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('base64url');
-  const hash = crypto.scryptSync(password, salt, 32).toString('base64url');
-  return ['scrypt', salt, hash].join('$');
+  return bcrypt.hashSync(password, 10);
 }
 
 export function verifyPassword(password, encoded) {
+  if (typeof encoded === 'string' && /^\$2[aby]\$/.test(encoded)) {
+    return bcrypt.compareSync(password, encoded);
+  }
   const parts = typeof encoded === 'string' ? encoded.split('$') : [];
   if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
   try {

@@ -1,4 +1,13 @@
 /* src/entries/comensal/comensal.css */
+/* Aviso de cuenta bloqueada sobre una página que el comensal dejó abierta. */
+.cb-account-overlay { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 20px; background: rgba(38, 25, 21, .55); }
+.cb-account-alert { width: min(100%, 440px); padding: 28px; border: 1px solid #e9b7b2; border-radius: 16px; background: #fff; box-shadow: 0 18px 54px rgba(38, 25, 21, .2); color: #261915; text-align: center; }
+.cb-account-alert-icon { display: grid; place-items: center; width: 42px; height: 42px; margin: 0 auto 14px; border-radius: 50%; background: #fbeae8; color: #b63429; font-weight: 700; font-size: 24px; }
+.cb-account-alert h2 { margin: 0 0 10px; font: 600 22px/1.25 'Poppins', sans-serif; }
+.cb-account-alert p { margin: 0 0 20px; color: #725e57; line-height: 1.5; }
+.cb-account-alert a { display: inline-block; padding: 11px 18px; border-radius: 10px; background: #d93d2e; color: #fff; font-weight: 600; text-decoration: none; }
+.cb-account-alert a:hover { background: #b83125; color: #fff; }
+
 /* Pie del comensal (pegar en el CSS del comensal) */
 .footer-comensal {
   background: #261915;            /* text */

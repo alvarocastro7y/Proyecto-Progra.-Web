@@ -25,6 +25,7 @@
       "src/**",
       "views/**",
       "docs/**",
+      "sessions/**",
       "node_modules/**"
     ]
   },
@@ -35,6 +36,7 @@
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@fortawesome/react-fontawesome": "^3.5.0",
     "axios": "^1.19.0",
+    "bcryptjs": "^3.0.3",
     "bootstrap": "^5.3.8",
     "connect-flash": "^0.1.1",
     "dotenv": "^16.4.5",

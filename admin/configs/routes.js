@@ -8,6 +8,10 @@ import * as cartaApis from '../apis/carta_apis.js';
 import * as opcionesApis from '../apis/opciones_apis.js';
 import * as venueApis from '../apis/venue_apis.js';
 import * as resenasApis from '../apis/resenas_apis.js';
+import * as orderApis from '../apis/order_apis.js';
+import * as localOrderApis from '../apis/local_order_apis.js';
+import * as reviewApis from '../apis/review_apis.js';
+import { autorizarLocalDelFormulario, autorizarProducto, autorizarCategoria, autorizarGrupo } from './carta_permissions.js';
 
 const router = Router();
 
@@ -50,26 +54,35 @@ router.get([
 
 // Mi cuenta (EJS con formularios, no React)
 router.get('/comensal/cuenta', requireAuth, soloRolComensal, comensales.cuenta);
+router.post('/api/v1/comensal/orders', requireAuth, soloRolComensal, orderApis.create);
+router.get('/api/v1/comensal/orders', requireAuth, soloRolComensal, orderApis.list);
+router.get('/api/v1/comensal/orders/:code', requireAuth, soloRolComensal, orderApis.detail);
+router.post('/api/v1/comensal/orders/:code/cancel', requireAuth, soloRolComensal, orderApis.cancel);
+router.get('/api/v1/comensal/reviews', requireAuth, soloRolComensal, reviewApis.list);
+router.get('/api/v1/comensal/orders/:code/review', requireAuth, soloRolComensal, reviewApis.byOrder);
+router.post('/api/v1/comensal/orders/:code/review', requireAuth, soloRolComensal, reviewApis.create);
+router.get('/api/v1/local/orders', requireAuth, soloLocal, localOrderApis.list);
+router.patch('/api/v1/local/orders/:code/status', requireAuth, soloLocal, localOrderApis.changeStatus);
 router.post('/comensal/cuenta/datos', requireAuth, soloRolComensal, comensales.guardarDatos);
 router.post('/comensal/cuenta/password', requireAuth, soloRolComensal, comensales.cambiarPassword);
 
-// api carta del local
+// Lectura pública de la carta; las escrituras exigen encargado del local dueño.
 router.get('/api/v1/local/carta', cartaApis.getCartaLocal);
-router.put('/api/v1/local/carta/restablecer', cartaApis.restablecerCarta);
-router.post('/api/v1/local/productos', cartaApis.uploadFoto, cartaApis.createProducto);
-router.put('/api/v1/local/productos/:id', cartaApis.uploadFoto, cartaApis.updateProducto);
-router.put('/api/v1/local/productos/:id/retiro', cartaApis.retirarProducto);
-router.put('/api/v1/local/productos/:id/disponibilidad', cartaApis.disponibilidadProducto);
-router.delete('/api/v1/local/productos/:id', cartaApis.quitarProducto);
-router.post('/api/v1/local/categorias', cartaApis.createCategoria);
-router.put('/api/v1/local/categorias/:id', cartaApis.updateCategoria);
-router.delete('/api/v1/local/categorias/:id', cartaApis.deleteCategoria);
+router.put('/api/v1/local/carta/restablecer', requireAuth, soloLocal, autorizarLocalDelFormulario, cartaApis.restablecerCarta);
+router.post('/api/v1/local/productos', requireAuth, soloLocal, cartaApis.uploadFoto, autorizarLocalDelFormulario, cartaApis.createProducto);
+router.put('/api/v1/local/productos/:id', requireAuth, soloLocal, autorizarProducto, cartaApis.uploadFoto, cartaApis.updateProducto);
+router.put('/api/v1/local/productos/:id/retiro', requireAuth, soloLocal, autorizarProducto, cartaApis.retirarProducto);
+router.put('/api/v1/local/productos/:id/disponibilidad', requireAuth, soloLocal, autorizarProducto, cartaApis.disponibilidadProducto);
+router.delete('/api/v1/local/productos/:id', requireAuth, soloLocal, autorizarProducto, cartaApis.quitarProducto);
+router.post('/api/v1/local/categorias', requireAuth, soloLocal, autorizarLocalDelFormulario, cartaApis.createCategoria);
+router.put('/api/v1/local/categorias/:id', requireAuth, soloLocal, autorizarCategoria, cartaApis.updateCategoria);
+router.delete('/api/v1/local/categorias/:id', requireAuth, soloLocal, autorizarCategoria, cartaApis.deleteCategoria);
 
 // api opciones y agregados
 router.get('/api/v1/local/productos/:id/grupos', opcionesApis.listGrupos);
-router.post('/api/v1/local/productos/:id/grupos', opcionesApis.createGrupo);
-router.put('/api/v1/local/grupos/:id', opcionesApis.updateGrupo);
-router.delete('/api/v1/local/grupos/:id', opcionesApis.deleteGrupo);
+router.post('/api/v1/local/productos/:id/grupos', requireAuth, soloLocal, autorizarProducto, opcionesApis.createGrupo);
+router.put('/api/v1/local/grupos/:id', requireAuth, soloLocal, autorizarGrupo, opcionesApis.updateGrupo);
+router.delete('/api/v1/local/grupos/:id', requireAuth, soloLocal, autorizarGrupo, opcionesApis.deleteGrupo);
 
 // react views
 router.get('/admin', soloRolAdmin, admins.home);

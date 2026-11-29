@@ -29,41 +29,61 @@ export const descripcionProducto = producto =>
     .filter(parte => !/^\d+ min$|^\d+ grupos? de opciones$/.test(parte))
     .join(' · ');
 
+// Varias pantallas consultan el mismo catálogo. Compartir la carga evita
+// duplicar decenas de peticiones al entrar o volver a enfocar la pestaña.
+let cargaEnCurso = null;
+
+function consultarCatalogo() {
+  if (cargaEnCurso) return cargaEnCurso;
+  cargaEnCurso = (async () => {
+    const respuesta = await axios.get('/api/v1/venues');
+    const venues = respuesta.data.data;
+    if (!Array.isArray(venues)) throw new Error('La lista de locales no es válida.');
+    const hoy = diaActualLima();
+    const locales = venues.map(venue => {
+      const horario = venue.schedules?.find(item => Number(item.weekday) === hoy);
+      const estado = String(venue.status?.name || '').toLowerCase();
+      return {
+        id: Number(venue.id), nombre: venue.business_name,
+        ubicacion: venue.campus_location || '', descripcion: venue.description || '',
+        imagen: venue.photos?.[0]?.url || venue.logo_url || '/assets/img/local-1.jfif',
+        estado: estado === 'abierto' ? 'abierto' : estado === 'suspendido' ? 'suspendido' : 'cerrado',
+        preparacion: Number(venue.pickup_slot_minutes) || 10,
+        apertura: horario?.opens_at?.slice(0, 5) || '00:00',
+        cierre: horario?.closes_at?.slice(0, 5) || '00:00',
+        sinHorarioHoy: !horario || horario.is_closed,
+        diaHorario: nombreDiaLima(hoy),
+      };
+    });
+    const cartas = await Promise.all(locales.map(local =>
+      axios.get('/api/v1/local/carta', { params: { venue_id: local.id } }).then(response => ({ idLocal: local.id, ...response.data.data }))
+    ));
+    const productos = cartas.flatMap(carta => carta.productos.map(producto => ({ ...producto, idLocal: carta.idLocal })));
+    const opciones = [];
+    const vigentes = productos.filter(producto => !producto.retirado);
+    // El pool SQL es pequeño; no solicitar todos los grupos a la vez.
+    for (let i = 0; i < vigentes.length; i += 4) {
+      const lote = await Promise.all(vigentes.slice(i, i + 4).map(async producto => {
+        const response = await axios.get(`/api/v1/local/productos/${producto.id}/grupos`);
+        return [producto.id, response.data.data];
+      }));
+      opciones.push(...lote);
+    }
+    return { locales, productos, cartas, grupos: Object.fromEntries(opciones) };
+  })();
+  cargaEnCurso.finally(() => { cargaEnCurso = null; }).catch(() => {});
+  return cargaEnCurso;
+}
+
 export function useCatalogo(idLocal = 1) {
   const [catalogo, setCatalogo] = useState({ locales: [], productos: [], categorias: [], grupos: {}, cargando: true, error: null });
   useEffect(() => {
     let activo = true;
     const cargar = async () => {
       try {
-        const respuesta = await axios.get('/api/v1/venues');
-        const venues = respuesta.data.data;
-        if (!Array.isArray(venues)) throw new Error('La lista de locales no es válida.');
-        const hoy = diaActualLima();
-        const locales = venues.map(venue => {
-          const horario = venue.schedules?.find(item => Number(item.weekday) === hoy);
-          const estado = String(venue.status?.name || '').toLowerCase();
-          return {
-            id: Number(venue.id), nombre: venue.business_name,
-            ubicacion: venue.campus_location || '', descripcion: venue.description || '',
-            imagen: venue.photos?.[0]?.url || venue.logo_url || '/assets/img/local-1.jfif',
-            estado: estado === 'abierto' ? 'abierto' : estado === 'suspendido' ? 'suspendido' : 'cerrado',
-            preparacion: Number(venue.pickup_slot_minutes) || 10,
-            apertura: horario?.opens_at?.slice(0, 5) || '00:00',
-            cierre: horario?.closes_at?.slice(0, 5) || '00:00',
-            sinHorarioHoy: !horario || horario.is_closed,
-            diaHorario: nombreDiaLima(hoy),
-          };
-        });
-        const cartas = await Promise.all(locales.map(local =>
-          axios.get('/api/v1/local/carta', { params: { venue_id: local.id } }).then(response => ({ idLocal: local.id, ...response.data.data }))
-        ));
-        const productos = cartas.flatMap(carta => carta.productos.map(producto => ({ ...producto, idLocal: carta.idLocal })));
+        const { locales, productos, cartas, grupos } = await consultarCatalogo();
         const categorias = cartas.find(carta => carta.idLocal === Number(idLocal))?.categorias || [];
-        const opciones = await Promise.all(productos.filter(producto => !producto.retirado).map(async producto => {
-          const response = await axios.get(`/api/v1/local/productos/${producto.id}/grupos`);
-          return [producto.id, response.data.data];
-        }));
-        if (activo) setCatalogo({ locales, productos, categorias, grupos: Object.fromEntries(opciones), cargando: false, error: null });
+        if (activo) setCatalogo({ locales, productos, categorias, grupos, cargando: false, error: null });
       } catch (error) {
         if (activo) setCatalogo(actual => ({ ...actual, cargando: false, error: error.response?.data?.message || error.message }));
       }

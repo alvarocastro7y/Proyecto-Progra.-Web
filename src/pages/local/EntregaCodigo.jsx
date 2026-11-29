@@ -2,16 +2,18 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  usePedidos, acciones, soles, totalPedido, nombreCorto,
+  usePedidos, useEstadoPedidos, acciones, soles, totalPedido, nombreCorto,
   hoyLocal, horaActual, RUTAS,
 } from '../../data/pedidosTienda';
 import { useLocalActivo } from '../../data/estadoLocal';
+import { mostrarAviso } from '../../widgets/Avisos';
 
 export default function EntregaCodigo() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const idLocal = useLocalActivo();
   const pedidos = usePedidos().filter(p => p.idLocal === idLocal && p.fecha === hoyLocal());
+  const { cargando, error } = useEstadoPedidos();
   const [texto, setTexto] = useState(params.get('codigo') || '');
   const [consulta, setConsulta] = useState(null); // { codigo } | { error }
   const [exito, setExito] = useState(null);
@@ -19,8 +21,8 @@ export default function EntregaCodigo() {
   const buscar = (valor) => {
     const digitos = valor.replace(/\D/g, '');
     setExito(null);
-    if (digitos.length !== 4) {
-      setConsulta({ error: 'Ingresa los cuatro dígitos del código.' });
+    if (digitos.length < 4 || digitos.length > 6) {
+      setConsulta({ error: 'Ingresa entre cuatro y seis dígitos del código.' });
       return;
     }
     const codigo = `PED-${digitos}`;
@@ -40,11 +42,13 @@ export default function EntregaCodigo() {
   const mensajeError = consulta?.error
     || (noExiste ? `No existe un pedido con ese código en tu local para hoy. Verifica los cuatro dígitos con el comensal.` : '');
 
-  const entregar = () => {
-    acciones.entregar(pedido.codigo);
-    setExito(`${pedido.codigo} entregado a ${nombreCorto(pedido.comensal)} a las ${horaActual()}.`);
-    setConsulta(null);
-    setTexto('');
+  const entregar = async () => {
+    try {
+      await acciones.entregar(pedido.codigo);
+      setExito(`${pedido.codigo} entregado a ${nombreCorto(pedido.comensal)} a las ${horaActual()}.`);
+      setConsulta(null);
+      setTexto('');
+    } catch (fallo) { mostrarAviso(fallo.message || 'No se pudo entregar el pedido.', 'error'); }
   };
 
   const verDetalle = () => navigate(`${RUTAS.bandeja}/${pedido.codigo}`);
@@ -53,14 +57,17 @@ export default function EntregaCodigo() {
     <section className="ec-wrap">
       <p className="crumb">Atención › Entrega contra código</p>
       <h1 className="page-title">Entrega contra código</h1>
-      <p className="page-sub">Pide al comensal los cuatro dígitos de su código y confirma la entrega.</p>
+      <p className="page-sub">Pide al comensal el código de su pedido y confirma la entrega.</p>
+
+      {cargando && <p role="status">Cargando pedidos…</p>}
+      {error && <p className="ec-msg error" role="alert">{error}</p>}
 
       <form className="ec-form" onSubmit={(e) => { e.preventDefault(); buscar(texto); }}>
         <label className="np-label" htmlFor="ec-codigo">CÓDIGO DE PEDIDO</label>
         <div className="ec-fila">
           <input id="ec-codigo"
             className={`ec-input ${mensajeError ? 'error' : ''} ${pedido && ['listo', 'vencido'].includes(pedido.estado) ? 'ok' : ''}`}
-            value={texto} maxLength={8} placeholder="PED-0000" autoFocus autoComplete="off"
+            value={texto} maxLength={10} placeholder="PED-0000" autoFocus autoComplete="off"
             aria-invalid={Boolean(mensajeError)}
             onChange={(e) => { setTexto(e.target.value.toUpperCase()); setConsulta(null); setExito(null); }} />
           <button type="submit" className="ped-btn primary ec-buscar">Buscar</button>

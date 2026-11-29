@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useCarrito } from '../../context/CarritoContext';
 import { soles } from '../../data/catalogo';
 import { FotoProducto, EstadoVacioCatalogo, rutaCarta, rutaProducto, ConfirmacionCatalogo } from '../../widgets/Catalogo';
+import { MAX_NOTA } from '../../helpers/carrito';
 
 export function AlertasCarrito() {
   const { lineas, catalogo } = useCarrito();
@@ -38,7 +39,7 @@ export default function Carrito() {
         {item.errores.length > 0 && <ul className="hu3-alerta">{item.errores.map((texto, i) => <li key={i}>{texto}</li>)}</ul>}
         <div className="hu3-fila hu3-ajustes">
           <label className="hu3-campo">Cantidad<input className="hu3-cantidad" type="number" min="1" max="99" step="1" value={item.cantidad} onChange={e => carrito.cambiarCantidad(item.key, Number(e.target.value))} /></label>
-          <label className="hu3-campo hu3-crecer">Nota para {item.producto?.nombre || 'este producto'}<textarea rows="2" maxLength="240" value={item.nota} onChange={e => carrito.cambiarNota(item.key, e.target.value)} /><small>{item.nota.length}/240</small></label>
+          <label className="hu3-campo hu3-crecer">Nota para {item.producto?.nombre || 'este producto'}<textarea rows="2" maxLength={MAX_NOTA} value={item.nota} onChange={e => carrito.cambiarNota(item.key, e.target.value)} /><small>{item.nota.length}/{MAX_NOTA}</small></label>
           <button type="button" className="hu3-texto-btn" aria-label={`Quitar ${item.producto?.nombre || 'producto'}`} onClick={() => setConfirmacion({ titulo: '¿Quitar este producto?', texto: item.producto?.nombre || 'Producto retirado', accion: () => carrito.quitar(item.key) })}>Quitar</button>
         </div>
       </article>)}

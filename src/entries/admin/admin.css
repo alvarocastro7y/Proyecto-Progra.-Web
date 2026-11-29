@@ -113,6 +113,32 @@ body { background: var(--adm-bg); color: var(--adm-ink); font-family: Inter, san
 .adm-status--blocked, .adm-status--rejected { background: #fceae7; color: #a42f27; }
 .adm-status--pending { background: #fff1d7; color: #946112; }
 .adm-status--unknown { background: #f1ebe8; color: var(--adm-muted); }
+
+/* ---------- Perfil del administrador ---------- */
+.adm-profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.adm-profile-details { margin: 0; display: grid; gap: 0; }
+.adm-profile-details div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--adm-border); font-size: .84rem; }
+.adm-profile-details div:last-child { border-bottom: 0; }
+.adm-profile-details dt { color: var(--adm-muted); }
+.adm-profile-details dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.adm-profile-activity { list-style: none; margin: 0; padding: 0; }
+.adm-profile-activity li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--adm-border); font-size: .82rem; }
+.adm-profile-activity li:last-child { border-bottom: 0; }
+.adm-profile-activity time, .adm-profile-empty { color: var(--adm-muted); font-size: .78rem; }
+.adm-demo-badge { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 8px; background: #fff0d8; color: #835518; font-size: .66rem; font-weight: 700; }
+.adm-profile-form { margin-top: 18px; display: grid; gap: 10px; font-size: .8rem; }
+.adm-profile-form label { display: grid; gap: 6px; font-weight: 600; }
+.adm-profile-form input { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--adm-border); border-radius: 9px; background: white; color: var(--adm-ink); }
+.adm-profile-form-row { display: flex; gap: 10px; align-items: center; }
+.adm-profile-form-row input { flex: 1; }
+.adm-profile-form button { width: fit-content; padding: 10px 15px; border: 0; border-radius: 9px; background: var(--adm-red); color: white; font-weight: 700; }
+.adm-profile-form button:disabled { opacity: .55; cursor: default; }
+.adm-profile-form-error { margin: 0; color: #a42f27; }
+.adm-profile-hint { margin: 0; color: var(--adm-muted); }
+.adm-profile-password-panel { grid-column: 1 / -1; }
+.adm-profile-password-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 650px) { .adm-profile-form-row { flex-direction: column; align-items: stretch; } .adm-profile-form-row button { width: 100%; } .adm-profile-password-fields { grid-template-columns: 1fr; } }
+@media (max-width: 850px) { .adm-profile-grid { grid-template-columns: 1fr; } }
 .adm-pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 17px; color: var(--adm-muted); font-size: .73rem; }
 .adm-pagination div { display: flex; gap: 7px; }
 .adm-pagination button { padding: 7px 11px; border: 1px solid var(--adm-border); border-radius: 8px; background: white; font-size: .72rem; }

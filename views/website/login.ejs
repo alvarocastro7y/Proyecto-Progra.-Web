@@ -5,6 +5,7 @@
   // Variables que envía el controlador (pueden no existir la primera vez)
   const hayError     = typeof mensaje !== 'undefined' && mensaje;
   const detalleError = (typeof detalle !== 'undefined' && detalle) ? detalle : 'Verifica tus datos e inténtalo otra vez.';
+  const cuentaBloqueada = typeof tipoError !== 'undefined' && tipoError === 'bloqueo';
   const correoValor  = typeof correo !== 'undefined' ? correo : '';
   // Mensaje verde que llega con req.flash('success', ...) (por ejemplo, al crear la cuenta)
   const exito        = (typeof successMessage !== 'undefined' && successMessage.length) ? successMessage[0] : '';
@@ -46,9 +47,14 @@
 
         <!-- Alerta: siempre existe, pero está oculta (d-none) si no hay error.
              El servidor la muestra con su mensaje y el JavaScript de abajo también. -->
-        <div class="cb-alert-error <% if (!hayError) { %> d-none <% } %>" role="alert" id="alertMessage">
-          <strong><%= hayError ? mensaje : '' %></strong>
-          <%= hayError ? detalleError : '' %>
+        <div class="cb-alert-error <%= cuentaBloqueada ? 'cb-alert-blocked' : '' %> <% if (!hayError) { %> d-none <% } %>" role="alert" id="alertMessage">
+          <% if (cuentaBloqueada) { %>
+            <span class="cb-alert-icon" aria-hidden="true">!</span>
+          <% } %>
+          <div class="cb-alert-content">
+            <strong><%= hayError ? mensaje : '' %></strong>
+            <span><%= hayError ? detalleError : '' %></span>
+          </div>
         </div>
 
         <!-- novalidate: desactiva los avisos del navegador, las validaciones las hace la función ingresar() -->
@@ -127,7 +133,15 @@
     let alertMessage = document.getElementById("alertMessage");
 
     alertMessage.classList.remove("d-none");
-    alertMessage.innerHTML = "<strong>" + mensaje + "</strong> " + detalle;
+    alertMessage.replaceChildren();
+    const contenido = document.createElement("div");
+    contenido.className = "cb-alert-content";
+    const titulo = document.createElement("strong");
+    titulo.textContent = mensaje;
+    const descripcion = document.createElement("span");
+    descripcion.textContent = detalle;
+    contenido.append(titulo, descripcion);
+    alertMessage.append(contenido);
 
     // A los 5 segundos se vuelve a ocultar
     setTimeout(() => {

@@ -213,10 +213,14 @@ h1, h2, h3, h4, h5, h6, .cb-title { font-family: 'Poppins', sans-serif; font-wei
 .cb-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--cb-muted); cursor: pointer; }
 
 .cb-alert-error {
-  margin-top: 14px; padding: 10px 12px; font-size: 13px;
+  margin-top: 14px; padding: 12px 14px; font-size: 13px;
   background: #FBEAE8; border: 1px solid #E9B7B2; border-radius: 10px; color: #8F2A24;
 }
 .cb-alert-error strong { display: block; }
+.cb-alert-content { display: flex; flex-direction: column; gap: 4px; }
+.cb-alert-blocked { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border-left: 4px solid #c83b2e; box-shadow: 0 4px 14px rgba(80, 28, 24, .07); }
+.cb-alert-blocked strong { font-size: 15px; line-height: 1.35; }
+.cb-alert-blocked .cb-alert-icon { display: grid; flex: 0 0 28px; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #c83b2e; color: #fff; font-weight: 700; }
 
 .cb-login,
 .cb-login * {

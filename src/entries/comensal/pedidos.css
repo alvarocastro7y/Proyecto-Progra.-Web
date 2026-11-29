@@ -39,5 +39,11 @@
 .hu4-resumen-periodo > div { display: flex; flex-direction: column; gap: 7px; }
 .hu4-resumen-periodo strong { font-size: 1.4rem; }
 .hu4-vacio { text-align: center; padding: 42px 20px; }
+.hu4-rating-form { display: grid; gap: 10px; }
+.hu4-rating-form h2 { margin-bottom: 4px; }
+.hu4-rating-form label { font-size: .85rem; font-weight: 600; }
+.hu4-rating-form select, .hu4-rating-form textarea { width: 100%; border: 1px solid #d9cbc3; border-radius: 8px; padding: 10px 12px; background: white; color: #201916; font: inherit; }
+.hu4-rating-form textarea:disabled { background: #f8f4f1; }
+.hu4-rating-product { display: grid; gap: 8px; border-top: 1px solid var(--hu3-borde); padding: 16px 0; }
 @media (max-width: 800px) { .hu4-columnas { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .hu4-detalle-cabecera { flex-direction: column; } .hu4-hora { text-align: left; } .hu4-pasos { grid-template-columns: repeat(2, 1fr); } .hu4-filtros label { width: 100%; } }

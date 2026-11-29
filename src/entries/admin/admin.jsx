@@ -3,12 +3,12 @@ import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import {
-  decideRequest, defaultDates, getAccount, getAccounts, getMetrics, getRequests,
-  setAccountBlocked,
+  decideRequest, defaultDates, getAccount, getAccounts, getMetrics, getProfile, getRequests,
+  setAccountBlocked, saveProfileName, saveProfilePassword,
 } from './adminApi';
 import {
   Accounts, Dashboard, DecisionDialog, DetailDialog, ErrorMessage, Heading,
-  Layout, Loading, MetricFilters, Rankings, Requests, Sales, SECTIONS,
+  Layout, Loading, MetricFilters, Profile, Rankings, Requests, Sales, SECTIONS,
 } from './adminViews';
 import './admin.css';
 
@@ -36,6 +36,10 @@ function AdminApp() {
   const [metricLoading, setMetricLoading] = useState(true);
   const [metricError, setMetricError] = useState('');
   const [metricRefresh, setMetricRefresh] = useState(0);
+  const [profile, setProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileRefresh, setProfileRefresh] = useState(0);
   const [accounts, setAccounts] = useState({ items: [], total: 0, page: 1, pages: 1 });
   const [accountLoading, setAccountLoading] = useState(false);
   const [accountError, setAccountError] = useState('');
@@ -63,6 +67,17 @@ function AdminApp() {
   }, []);
 
   // ---------- Lecturas: métricas, cuentas y solicitudes ----------
+  useEffect(() => {
+    if (section !== 'profile') return undefined;
+    const controller = new AbortController();
+    setProfileLoading(true); setProfileError('');
+    getProfile(controller.signal)
+      .then(data => setProfile(data))
+      .catch(error => { if (error.name !== 'AbortError') setProfileError(error.message); })
+      .finally(() => { if (!controller.signal.aborted) setProfileLoading(false); });
+    return () => controller.abort();
+  }, [section, profileRefresh]);
+
   useEffect(() => {
     if (metricFilters.from > metricFilters.to) {
       setMetricError('La fecha inicial debe ser anterior a la fecha final.');
@@ -173,7 +188,13 @@ function AdminApp() {
       {metricError && <ErrorMessage text={metricError} onRetry={() => setMetricRefresh(value => value + 1)} />}
       {metricLoading && <Loading />}
       {!metricLoading && !metricError && metricsView}
-    </> : section === 'accounts' ? <>
+    </> : section === 'profile' ? <Profile data={profile} loading={profileLoading} error={profileError}
+      onRetry={() => setProfileRefresh(value => value + 1)}
+      onSaveName={async name => { const updated = await saveProfileName(name); setProfile(updated); setNotice('Nombre actualizado.'); }}
+      onSavePassword={async (current, password, confirmation) => {
+        const updated = await saveProfilePassword(current, password, confirmation);
+        setProfile(updated); setNotice('Contraseña actualizada. Se cerraron las demás sesiones.');
+      }} /> : section === 'accounts' ? <>
       <Heading group="Cuentas" title="Comensales y locales" description="Busca, consulta y administra las cuentas del sistema." />
       <Accounts filters={accountFilters} onFilters={setAccountFilters} data={accounts} loading={accountLoading} error={accountError}
         onRetry={() => setAccountRefresh(value => value + 1)} onDetail={openDetail}

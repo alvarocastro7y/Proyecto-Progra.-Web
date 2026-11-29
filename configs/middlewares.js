@@ -38,14 +38,17 @@ export async function requireAuth(req, res, next) {
     // Las cuentas nuevas viven en SQL; las cuentas de demostración conservan
     // el almacén de HU-1. Ambos orígenes invalidan sesiones tras un bloqueo.
     let sesionVigente = false;
+    let cuentaBloqueada = false;
     try {
       if (req.session.user.source === 'database') {
         const usuario = await findSessionUser(req.session.user.id);
+        cuentaBloqueada = Boolean(usuario?.is_blocked);
         sesionVigente = Boolean(usuario && !usuario.is_blocked &&
           Number(usuario.session_version || 0) === Number(req.session.versionSesion || 0) &&
           usuario.profile === req.session.role);
       } else {
         const usuario = buscarUsuarioPorId(req.session.user.id);
+        cuentaBloqueada = Boolean(usuario?.bloqueado || usuario?.estado === 'bloqueado');
         sesionVigente = Boolean(usuario && (usuario.versionSesion || 0) === (req.session.versionSesion || 0) &&
           usuario.estado !== 'bloqueado' && !usuario.bloqueado && usuario.estado !== 'rechazado');
       }
@@ -54,6 +57,11 @@ export async function requireAuth(req, res, next) {
       return res.status(503).send('No se pudo verificar la sesión. Inténtalo de nuevo más tarde.');
     }
     if (!sesionVigente) {
+      // Mantener el motivo en la sesión bloqueada permite mostrarlo en la
+      // página que ya estaba abierta; las rutas protegidas siguen denegadas.
+      if (cuentaBloqueada && req.path.startsWith('/api/')) {
+        return res.status(403).json({ success: false, message: 'Tu cuenta ha sido bloqueada.', data: null, error: 'ACCOUNT_BLOCKED' });
+      }
       return req.session.destroy(() => req.path.startsWith('/api/')
         ? res.status(403).json({ success: false, message: 'Sesión vencida.', data: null, error: 'Sesión vencida.' })
         : res.redirect('/login'));
@@ -90,6 +98,14 @@ export function redirecionarSiLogueado(req, res, next) {
 
 export function soloRolComensal(req, res, next) {
   if (req.session.role !== 'comensal') {
+    if (req.path.startsWith('/api/')) {
+      return res.status(403).json({
+        success: false,
+        message: 'Debes iniciar sesión con una cuenta de comensal.',
+        data: null,
+        error: 'ROLE_DINER_REQUIRED'
+      });
+    }
     return noAutorizado(res, req.session.role
       ? 'Has iniciado sesión con otro rol. Para ver el carrito, cierra sesión e ingresa con una cuenta de comensal.'
       : 'Debes iniciar sesión con una cuenta de comensal para entrar.');
