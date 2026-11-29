@@ -1,6 +1,7 @@
 // admin/controllers/comensal_controllers.js
-import { buscarUsuarioPorId } from '../../website/usuarios.js';
 import { validarPassword, validarNombres, validarCelular } from '../../website/validaciones.js';
+import { findDinerAccount, updateDinerAccount, updateAccountPassword } from '../../website/auth_repository.js';
+import { hashPassword, verifyPassword } from '../../website/passwords.js';
 
 // Pestañas de la cabecera (views/partials/_navbar_comensal.ejs)
 const PESTANAS = ['locales', 'pedidos', 'calificaciones', 'cuenta'];
@@ -21,15 +22,16 @@ export function panelComensal(req, res) {
 //   POST /comensal/cuenta/datos     → guarda nombres, apellidos y teléfono
 //   POST /comensal/cuenta/password  → cambia la contraseña
 // ---------------------------------------------------------------
-function vistaCuenta(req, res, status, extra) {
-  const usuario = buscarUsuarioPorId(req.session.user.id);
+async function vistaCuenta(req, res, status, extra) {
+  const usuario = await findDinerAccount(req.session.user.id);
+  if (!usuario) return res.status(404).send('No se encontró la cuenta de comensal.');
 
   return res.status(status).render('comensal/cuenta', {
     title: 'Mi cuenta',
     currentPage: 'cuenta',
-    correo: usuario.correo,
+    correo: usuario.email,
     // Por defecto se muestran los datos guardados; si hubo errores, lo que escribió
-    datos: { nombres: usuario.nombres || '', apellidos: usuario.apellidos || '', telefono: usuario.telefono || '' },
+    datos: { nombres: usuario.names || '', apellidos: usuario.last_names || '', telefono: usuario.phone || '' },
     erroresDatos: {},
     erroresPassword: {},
     okDatos: req.flash('okDatos')[0] || null,
@@ -38,11 +40,11 @@ function vistaCuenta(req, res, status, extra) {
   });
 }
 
-export function cuenta(req, res) {
+export async function cuenta(req, res) {
   return vistaCuenta(req, res, 200, {});
 }
 
-export function guardarDatos(req, res) {
+export async function guardarDatos(req, res) {
   const body = req.body || {};
   const datos = {
     nombres:   (body.nombres || '').trim(),
@@ -59,30 +61,29 @@ export function guardarDatos(req, res) {
     return vistaCuenta(req, res, 400, { datos, erroresDatos: errores });
   }
 
-  const usuario = buscarUsuarioPorId(req.session.user.id);
-  usuario.nombres   = datos.nombres;
-  usuario.apellidos = datos.apellidos;
-  usuario.telefono  = datos.telefono;
-  usuario.nombre    = `${datos.nombres} ${datos.apellidos}`;
+  await updateDinerAccount(req.session.user.id, {
+    names: datos.nombres, lastNames: datos.apellidos, phone: datos.telefono,
+  });
 
   // La cabecera muestra el nombre desde la sesión: se actualiza también ahí
-  req.session.user.nombre = usuario.nombre;
+  req.session.user.nombre = `${datos.nombres} ${datos.apellidos}`;
 
   req.flash('okDatos', 'Guardamos tus datos. Los cambios se aplican a tus próximos pedidos.');
   return res.redirect('/comensal/cuenta');
 }
 
-export function cambiarPassword(req, res) {
+export async function cambiarPassword(req, res) {
   const body = req.body || {};
   const actual    = body.actual || '';
   const password  = body.password || '';
   const confirmar = body.confirmar || '';
 
-  const usuario = buscarUsuarioPorId(req.session.user.id);
+  const usuario = await findDinerAccount(req.session.user.id);
+  if (!usuario) return res.status(404).send('No se encontró la cuenta de comensal.');
   const errores = {};
 
   if (!actual) errores.actual = 'Ingresa tu contraseña actual.';
-  else if (actual !== usuario.password) errores.actual = 'La contraseña actual no es correcta.';
+  else if (!verifyPassword(actual, usuario.password)) errores.actual = 'La contraseña actual no es correcta.';
 
   validarPassword(errores, password, confirmar);
 
@@ -94,12 +95,9 @@ export function cambiarPassword(req, res) {
     return vistaCuenta(req, res, 400, { erroresPassword: errores });
   }
 
-  usuario.password = password;
-
   // Se cierran las demás sesiones: al subir la versión, requireAuth rechaza las sesiones con la versión vieja.
   // Esta sesión se actualiza para que siga abierta.
-  usuario.versionSesion = (usuario.versionSesion || 0) + 1;
-  req.session.versionSesion = usuario.versionSesion;
+  req.session.versionSesion = await updateAccountPassword(usuario.id, hashPassword(password));
 
   req.flash('okPassword', 'Tu contraseña fue actualizada. Cerramos tus demás sesiones.');
   return res.redirect('/comensal/cuenta');

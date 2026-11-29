@@ -1,7 +1,7 @@
 // src/pages/local/ResumenDia.jsx
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { usePedidos, soles, totalPedido, ESTADOS, hoyLocal, RUTAS } from '../../data/pedidosTienda';
+import { usePedidos, useEstadoPedidos, soles, totalPedido, ESTADOS, hoyLocal, RUTAS } from '../../data/pedidosTienda';
 import { useLocalActivo } from '../../data/estadoLocal';
 import { usePerfilesLocales } from '../../data/perfilLocal';
 import { mostrarAviso } from '../../widgets/Avisos';
@@ -14,6 +14,7 @@ export default function ResumenDia() {
   const idLocal = useLocalActivo();
   const perfiles = usePerfilesLocales();
   const todos = usePedidos();
+  const { cargando, error } = useEstadoPedidos();
   const [fecha, setFecha] = useState(hoyLocal);
   const [pagina, setPagina] = useState(1);
 
@@ -70,6 +71,9 @@ export default function ResumenDia() {
           <button type="button" className="ped-btn danger-line pill" onClick={exportar} disabled={!pedidos.length}>Exportar listado</button>
         </div>
       </header>
+
+      {cargando && <p role="status">Cargando resumen…</p>}
+      {error && <p className="bd-alerta" role="alert">No se pudieron cargar los pedidos: {error}</p>}
 
       <div className="rd-kpis">
         <div className="card rd-kpi"><p className="rd-kpi-label">PEDIDOS ATENDIDOS</p><p className="rd-kpi-valor">{k.atendidos}</p><p className="rd-kpi-sub">de {k.recibidos} recibidos</p></div>

@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCarrito } from '../../context/CarritoContext';
 import { soles } from '../../data/catalogo';
-import { crearPedido, franjasRecojo } from '../../data/pedidosComensal';
+import { franjasRecojo } from '../../data/pedidosComensal';
+import { confirmarPedidoApi } from '../../data/pedidosApi';
 import { evaluarCarrito } from '../../helpers/carrito';
 
 export default function ConfirmarPedido() {
@@ -11,10 +12,9 @@ export default function ConfirmarPedido() {
   const navigate = useNavigate();
   const [hora, setHora] = useState('');
   const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const local = carrito.lineas[0]?.local;
   const franjas = franjasRecojo(local);
-  const usuario = document.getElementById('root')?.dataset;
-  const usuarioId = usuario?.usuarioId || 'demo';
 
   if (carrito.catalogo.cargando) return <section className="hu3-contenedor" role="status">Verificando pedido…</section>;
   if (carrito.catalogo.error) return <section className="hu3-contenedor hu3-error" role="alert">No se pudo verificar el pedido: {carrito.catalogo.error}</section>;
@@ -26,7 +26,8 @@ export default function ConfirmarPedido() {
     </section>;
   }
 
-  const confirmar = () => {
+  const confirmar = async () => {
+    if (enviando) return;
     setError('');
     const lineas = evaluarCarrito(carrito.items, carrito.catalogo);
     if (lineas.some(item => item.errores.length)) {
@@ -37,15 +38,16 @@ export default function ConfirmarPedido() {
       setError('Elige una hora de recojo disponible.');
       return;
     }
-    const pedido = crearPedido(usuarioId, local, lineas, hora, new Date(), {
-      nombre: usuario?.usuarioNombre, telefono: usuario?.usuarioTelefono, email: usuario?.usuarioEmail,
-    });
-    if (!pedido) {
-      setError('No se pudo confirmar el pedido. Revisa el horario y vuelve a intentarlo.');
-      return;
+    setEnviando(true);
+    try {
+      const pedido = await confirmarPedidoApi(local, lineas, carrito.catalogo.grupos, hora);
+      carrito.vaciar();
+      navigate(`/comensal/pedidos/${pedido.code}`, { state: { recienCreado: true } });
+    } catch (fallo) {
+      setError(fallo.message || 'No se pudo confirmar el pedido. Inténtalo de nuevo.');
+    } finally {
+      setEnviando(false);
     }
-    carrito.vaciar();
-    navigate(`/comensal/pedidos/${pedido.codigo}`, { state: { recienCreado: true } });
   };
 
   return <section className="hu3-contenedor hu4-pagina">
@@ -86,7 +88,7 @@ export default function ConfirmarPedido() {
         <div className="hu4-total"><span>Total</span><strong>{soles(carrito.subtotal)}</strong></div>
         <p className="hu4-ayuda">Pagas en el punto de recojo. No hay cobro en línea.</p>
         {error && <p className="hu4-error" role="alert">{error}</p>}
-        <button type="button" className="hu3-btn hu4-boton" onClick={confirmar} disabled={!franjas.length || carrito.errores.length > 0}>Confirmar pedido</button>
+        <button type="button" className="hu3-btn hu4-boton" onClick={confirmar} disabled={enviando || !franjas.length || carrito.errores.length > 0}>{enviando ? 'Enviando pedido…' : 'Confirmar pedido'}</button>
         <Link className="hu3-btn secundario hu4-boton" to="/comensal/carrito">Volver al carrito</Link>
       </aside>
     </div>

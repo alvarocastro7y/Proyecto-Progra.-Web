@@ -10,7 +10,9 @@ export async function readMetrics({ from, to, venueId }) {
   const orderVenue = venueId ? 'AND o.venue_id = :venueId' : '';
   const venueFilter = venueId ? 'WHERE v.id = :venueId' : '';
   const productVenue = venueId ? 'AND v.id = :venueId' : '';
-  const dateFilter = "DATE(o.created) BETWEEN CAST(:from AS date) AND CAST(:to AS date)";
+  // `created` se guarda sin zona horaria en UTC; el período del panel usa Lima.
+  const createdLima = "(o.created AT TIME ZONE 'UTC' AT TIME ZONE 'America/Lima')";
+  const dateFilter = `DATE(${createdLima}) BETWEEN CAST(:from AS date) AND CAST(:to AS date)`;
   const delivered = "lower(os.name) = 'entregado'";
 
   const [summary, byDay, byVenue, byHour, topProducts, inactiveProducts, venues] = await Promise.all([
@@ -23,12 +25,12 @@ export async function readMetrics({ from, to, venueId }) {
       WHERE ${dateFilter} ${orderVenue}
     `, params),
     query(`
-      SELECT TO_CHAR(DATE(o.created), 'YYYY-MM-DD') AS date,
+      SELECT TO_CHAR(DATE(${createdLima}), 'YYYY-MM-DD') AS date,
              COUNT(*)::int AS orders,
              COALESCE(SUM(o.total) FILTER (WHERE ${delivered}), 0) AS sales
       FROM orders o JOIN order_statuses os ON os.id = o.order_status_id
       WHERE ${dateFilter} ${orderVenue}
-      GROUP BY DATE(o.created) ORDER BY DATE(o.created)
+      GROUP BY DATE(${createdLima}) ORDER BY DATE(${createdLima})
     `, params),
     query(`
       SELECT v.id AS venue_id, v.business_name AS name,
@@ -41,12 +43,12 @@ export async function readMetrics({ from, to, venueId }) {
       GROUP BY v.id, v.business_name ORDER BY sales DESC, v.business_name
     `, params),
     query(`
-      SELECT LPAD(EXTRACT(HOUR FROM o.created)::int::text, 2, '0') || ':00' AS hour,
+      SELECT LPAD(EXTRACT(HOUR FROM o.pickup_time)::int::text, 2, '0') || ':00' AS hour,
              COUNT(*)::int AS orders,
              COALESCE(SUM(o.total) FILTER (WHERE ${delivered}), 0) AS sales
       FROM orders o JOIN order_statuses os ON os.id = o.order_status_id
       WHERE ${dateFilter} ${orderVenue}
-      GROUP BY EXTRACT(HOUR FROM o.created) ORDER BY EXTRACT(HOUR FROM o.created)
+      GROUP BY EXTRACT(HOUR FROM o.pickup_time) ORDER BY EXTRACT(HOUR FROM o.pickup_time)
     `, params),
     query(`
       SELECT p.id AS product_id, p.name,
@@ -76,7 +78,7 @@ export async function readMetrics({ from, to, venueId }) {
         AND EXISTS (SELECT 1 FROM order_statuses os WHERE os.id = o.order_status_id AND ${delivered})
       WHERE p.deleted_at IS NULL ${productVenue}
       GROUP BY p.id, p.name, v.business_name
-      HAVING COUNT(o.id) FILTER (WHERE DATE(o.created) BETWEEN CAST(:from AS date) AND CAST(:to AS date)) = 0
+      HAVING COUNT(o.id) FILTER (WHERE ${dateFilter}) = 0
       ORDER BY last_sold_at NULLS FIRST, p.name LIMIT 10
     `, params),
     query('SELECT id, business_name AS name FROM venues ORDER BY business_name', params),

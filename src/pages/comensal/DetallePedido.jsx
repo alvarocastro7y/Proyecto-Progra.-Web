@@ -2,20 +2,20 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { soles } from '../../data/catalogo';
-import { cancelarPedido, ESTADOS_PEDIDO, MINUTOS_CANCELACION, puedeCancelar, usePedidosComensal } from '../../data/pedidosComensal';
+import { ESTADOS_PEDIDO, MINUTOS_CANCELACION, puedeCancelar } from '../../data/pedidosComensal';
+import { cancelarPedidoSql, usePedidoSql } from '../../data/pedidosSql';
 import { ConfirmacionCatalogo } from '../../widgets/Catalogo';
 import { AccionRepetir } from './MisPedidos';
 
 const PASOS = ['recibido', 'preparacion', 'listo', 'entregado'];
-const fechaTexto = fecha => new Date(fecha).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
+const fechaTexto = fecha => new Date(fecha).toLocaleDateString('es-PE', { timeZone: 'America/Lima', weekday: 'long', day: 'numeric', month: 'long' });
 
 export default function DetallePedido() {
   const { codigo } = useParams();
   const { state } = useLocation();
-  const usuarioId = document.getElementById('root')?.dataset.usuarioId || 'demo';
-  const pedidos = usePedidosComensal(usuarioId);
-  const pedido = pedidos.find(item => item.codigo === codigo);
+  const { data: pedido, cargando, error, recargar } = usePedidoSql(codigo);
   const [confirmar, setConfirmar] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
   const [mensaje, setMensaje] = useState('');
   const [ahora, setAhora] = useState(() => new Date());
 
@@ -24,15 +24,24 @@ export default function DetallePedido() {
     return () => clearInterval(reloj);
   }, []);
 
+  if (cargando) return <section className="hu3-contenedor hu4-pagina" role="status">Cargando pedido…</section>;
+  if (error) return <section className="hu3-contenedor hu4-pagina hu4-error" role="alert">{error}</section>;
   if (!pedido) return <section className="hu3-contenedor hu4-pagina">
     <h1>Pedido no encontrado</h1><p>Revisa el código o vuelve a tu lista de pedidos.</p>
     <Link className="hu3-btn" to="/comensal/pedidos">Mis pedidos</Link>
   </section>;
 
-  const cancelar = () => {
-    const resultado = cancelarPedido(usuarioId, pedido.codigo);
+  const cancelar = async () => {
+    if (cancelando) return;
     setConfirmar(false);
-    setMensaje(resultado.mensaje);
+    setCancelando(true);
+    try {
+      await cancelarPedidoSql(pedido.codigo);
+      setMensaje('El pedido fue cancelado.');
+      recargar();
+    } catch (fallo) {
+      setMensaje(fallo.message || 'No se pudo cancelar el pedido.');
+    } finally { setCancelando(false); }
   };
   const pasoActual = PASOS.indexOf(pedido.estado);
   const cancelable = puedeCancelar(pedido, ahora);
@@ -54,7 +63,8 @@ export default function DetallePedido() {
       <div className="hu4-total"><span>Total a pagar al recoger</span><strong>{soles(pedido.total)}</strong></div>
     </div>
     <div className="hu4-acciones"><Link className="hu3-btn secundario" to="/comensal/pedidos">Volver a mis pedidos</Link><AccionRepetir pedido={pedido} />
-      {cancelable && <button type="button" className="hu4-enlace peligro" onClick={() => setConfirmar(true)}>Cancelar pedido</button>}
+      {pedido.estado === 'entregado' && <Link className="hu3-btn secundario" to={`/comensal/pedidos/${pedido.codigo}/calificar`}>{pedido.calificado ? 'Ver valoración' : 'Calificar pedido'}</Link>}
+      {cancelable && <button type="button" className="hu4-enlace peligro" disabled={cancelando} onClick={() => setConfirmar(true)}>Cancelar pedido</button>}
     </div>
     {pedido.estado === 'recibido' && !cancelable && <p className="hu4-ayuda">La ventana de cancelación de {MINUTOS_CANCELACION} minutos ya terminó.</p>}
     {mensaje && <p className="hu4-aviso" role="status">{mensaje}</p>}

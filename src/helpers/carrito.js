@@ -1,5 +1,5 @@
 export const MAX_CANTIDAD = 99;
-export const MAX_NOTA = 240;
+export const MAX_NOTA = 200;
 const dinero = n => Math.round(n * 100) / 100;
 
 export function validarSeleccion(producto, grupos, selecciones = {}) {
@@ -43,7 +43,7 @@ export function evaluarCarrito(items, catalogo) {
 
 export function limpiarCarrito(valor) {
   if (!Array.isArray(valor)) return [];
-  return valor.filter(item => item && typeof item.key === 'string' && Number.isInteger(item.idLocal) && Number.isInteger(item.idProducto) && Number.isInteger(item.cantidad) && item.cantidad > 0 && item.cantidad <= MAX_CANTIDAD && typeof item.nota === 'string' && item.nota.length <= MAX_NOTA && item.selecciones && typeof item.selecciones === 'object' && !Array.isArray(item.selecciones) && Object.values(item.selecciones).every(valores => Array.isArray(valores) && valores.every(nombre => typeof nombre === 'string'))).slice(0, 100);
+  return valor.filter(item => item && typeof item.key === 'string' && Number.isInteger(item.idLocal) && Number.isInteger(item.idProducto) && Number.isInteger(item.cantidad) && item.cantidad > 0 && item.cantidad <= MAX_CANTIDAD && typeof item.nota === 'string' && item.selecciones && typeof item.selecciones === 'object' && !Array.isArray(item.selecciones) && Object.values(item.selecciones).every(valores => Array.isArray(valores) && valores.every(nombre => typeof nombre === 'string'))).slice(0, 100).map(item => ({ ...item, nota: item.nota.slice(0, MAX_NOTA) }));
 }
 
 export function claveConfiguracion(item) {

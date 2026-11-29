@@ -1,19 +1,20 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { formatDate, formatMoney, formatNumber } from './adminApi';
 
 // ---------- Marco, navegación y mensajes ----------
-export const SECTIONS = ['dashboard', 'sales', 'accounts', 'requests', 'rankings'];
+export const SECTIONS = ['dashboard', 'sales', 'accounts', 'requests', 'rankings', 'profile'];
 const MENU = [
   { title: 'Métricas', links: [['dashboard', 'Tablero de ventas'], ['sales', 'Ventas por producto y franja']] },
   { title: 'Cuentas', links: [['accounts', 'Comensales y locales'], ['requests', 'Solicitudes de registro']] },
   { title: 'Contenido', links: [['rankings', 'Ranking de ventas']] },
+  { title: 'Mi cuenta', links: [['profile', 'Perfil del administrador']] },
 ];
 
 export function Layout({ section, onSection, requestCount, children }) {
   return <div className="adm-app">
     <header className="adm-topbar">
       <a className="adm-brand" href="#dashboard" onClick={() => onSection('dashboard')}>Campus Pide <small>· administración</small></a>
-      <div className="adm-topbar-actions"><span>Panel de administración</span><a href="/sign-out">Cerrar sesión</a></div>
+      <div className="adm-topbar-actions"><a href="#profile" onClick={() => onSection('profile')}>Mi perfil</a><a href="/sign-out">Cerrar sesión</a></div>
     </header>
     <div className="adm-layout">
       <aside className="adm-sidebar" aria-label="Navegación del administrador">
@@ -49,6 +50,76 @@ export function Loading() { return <div className="adm-loading" role="status">Ca
 export function Status({ value }) {
   const names = { active: 'Activa', blocked: 'Bloqueada', pending: 'Pendiente', rejected: 'Rechazada' };
   return <span className={`adm-status adm-status--${value || 'unknown'}`}>{names[value] || value || 'Sin estado'}</span>;
+}
+
+export function Profile({ data, loading, error, onRetry, onSaveName, onSavePassword }) {
+  const [name, setName] = useState('');
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [nameError, setNameError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [savingName, setSavingName] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  useEffect(() => { setName(data?.name || ''); }, [data?.name]);
+
+  const submitName = async event => {
+    event.preventDefault(); setNameError(''); setSavingName(true);
+    try { await onSaveName(name); }
+    catch (failure) { setNameError(failure.message); }
+    finally { setSavingName(false); }
+  };
+  const submitPassword = async event => {
+    event.preventDefault(); setPasswordError(''); setSavingPassword(true);
+    try {
+      await onSavePassword(current, password, confirmation);
+      setCurrent(''); setPassword(''); setConfirmation('');
+    } catch (failure) { setPasswordError(failure.message); }
+    finally { setSavingPassword(false); }
+  };
+
+  return <>
+    <Heading group="Mi cuenta" title="Perfil del administrador" description="Actualiza tu nombre y contraseña; consulta la actividad de tu cuenta." />
+    {loading && <Loading />}
+    {error && <ErrorMessage text={error} onRetry={onRetry} />}
+    {!loading && !error && data && <div className="adm-profile-grid">
+      <Panel title="Datos de la cuenta">
+        <dl className="adm-profile-details">
+          <div><dt>Nombre</dt><dd>{data.name}</dd></div>
+          <div><dt>Correo</dt><dd>{data.email}</dd></div>
+          <div><dt>Rol</dt><dd>Administrador</dd></div>
+          <div><dt>Estado</dt><dd>{data.is_blocked ? 'Bloqueada' : 'Activa'}</dd></div>
+          <div><dt>Registro</dt><dd>{formatDate(data.created_at)}</dd></div>
+        </dl>
+        <form className="adm-profile-form" onSubmit={submitName}>
+          <label htmlFor="admin-display-name">Nombre visible</label>
+          <div className="adm-profile-form-row">
+            <input id="admin-display-name" value={name} onChange={event => setName(event.target.value)} maxLength={80} required autoComplete="name" />
+            <button type="submit" disabled={savingName || name.trim() === data.name}>{savingName ? 'Guardando…' : 'Guardar nombre'}</button>
+          </div>
+          {nameError && <p className="adm-profile-form-error" role="alert">{nameError}</p>}
+        </form>
+      </Panel>
+      <Panel title="Actividad reciente" subtitle="Los registros de ejemplo están identificados">
+        {data.recent_activity?.length ? <ul className="adm-profile-activity">
+          {data.recent_activity.map(item => <li key={item.id}><span>{item.description}{item.is_demo && <small className="adm-demo-badge">Ejemplo</small>}</span><time>{formatDate(item.created_at)}</time></li>)}
+        </ul> : <p className="adm-profile-empty">Todavía no hay actividad registrada para esta cuenta.</p>}
+      </Panel>
+      <Panel title="Cambiar contraseña" subtitle="Se cerrarán las demás sesiones al guardar" className="adm-profile-password-panel">
+        <form className="adm-profile-form" onSubmit={submitPassword}>
+          <div className="adm-profile-password-fields">
+            <label>Contraseña actual<input type="password" value={current} onChange={event => setCurrent(event.target.value)} autoComplete="current-password" required /></label>
+            <label>Nueva contraseña<input type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="new-password" minLength={8} required /></label>
+            <label>Confirmar contraseña<input type="password" value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="new-password" required /></label>
+          </div>
+          <p className="adm-profile-hint">Mínimo 8 caracteres, una mayúscula y un número.</p>
+          {passwordError && <p className="adm-profile-form-error" role="alert">{passwordError}</p>}
+          <button type="submit" disabled={savingPassword}>{savingPassword ? 'Guardando…' : 'Actualizar contraseña'}</button>
+        </form>
+      </Panel>
+    </div>}
+  </>;
 }
 
 export function Panel({ title, subtitle, children, className = '' }) {

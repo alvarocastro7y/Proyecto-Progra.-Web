@@ -24,6 +24,13 @@ async function api(path, options = {}) {
 }
 
 export const getMetrics = (filters, signal) => api(`/metrics${params(filters)}`, { signal });
+export const getProfile = (signal) => api('/me', { signal });
+export const saveProfileName = (name) => api('/me', {
+  method: 'PATCH', body: JSON.stringify({ name }),
+});
+export const saveProfilePassword = (current, password, confirmation) => api('/me/password', {
+  method: 'PATCH', body: JSON.stringify({ current, password, confirmation }),
+});
 export const getAccounts = (filters, signal) => api(`/accounts${params(filters)}`, { signal });
 export const getAccount = (id) => api(`/accounts/${encodeURIComponent(id)}`);
 export const setAccountBlocked = (id, blocked, reason) => api(`/accounts/${encodeURIComponent(id)}/block`, {
@@ -50,8 +57,13 @@ export function formatDate(value, short = false) {
 
 export function defaultDates() {
   const end = new Date();
-  const start = new Date(end);
-  start.setDate(start.getDate() - 14);
-  const local = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  return { from: local(start), to: local(end), venue_id: '' };
+  const start = new Date(end.getTime() - 14 * 86400000);
+  const lima = date => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(date);
+    const value = type => parts.find(part => part.type === type)?.value;
+    return `${value('year')}-${value('month')}-${value('day')}`;
+  };
+  return { from: lima(start), to: lima(end), venue_id: '' };
 }

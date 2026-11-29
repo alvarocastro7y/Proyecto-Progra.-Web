@@ -24,6 +24,7 @@
 
         <h1>Crea tu cuenta</h1>
         <p class="cb-muted small mb-1">Solo se admiten correos de la Universidad de Lima.</p>
+        <% if (e.general) { %><div class="alert alert-danger" role="alert"><%= e.general %></div><% } %>
 
         <!-- novalidate: desactiva los avisos del navegador, las validaciones las hace la función registrar() -->
         <form action="/registro" method="POST" id="formRegistro" onsubmit="registrar(event)" novalidate>
@@ -53,7 +54,7 @@
               <input type="email" class="cb-input <%= e.correo ? 'is-invalid' : '' %>"
                      id="txtCorreo" name="correo" value="<%= d.correo || '' %>"
                      placeholder="nombre@aloe.ulima.edu.pe" autocomplete="email">
-              <p class="cb-help">Te enviaremos un enlace de verificación a este correo.</p>
+              <p class="cb-help">Usa este correo para iniciar sesión.</p>
               <div class="invalid-feedback" id="errCorreo"><%= e.correo || '' %></div>
             </div>
 

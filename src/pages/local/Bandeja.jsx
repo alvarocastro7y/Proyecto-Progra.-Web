@@ -6,7 +6,7 @@ import EstadoVacio from '../../widgets/EstadoVacio';
 import ModalConfirmar from '../../widgets/ModalConfirmar';
 import { mostrarAviso } from '../../widgets/Avisos';
 import {
-  usePedidos, acciones, soles, totalPedido, minutosHasta, nombreCorto,
+  usePedidos, useEstadoPedidos, acciones, soles, totalPedido, minutosHasta, nombreCorto,
   ESTADOS, hoyLocal, horaActual, RUTAS,
 } from '../../data/pedidosTienda';
 import { useEstadoLocal, useLocalActivo } from '../../data/estadoLocal';
@@ -72,6 +72,7 @@ export default function BandejaDia() {
   const estadoLocal = useEstadoLocal(idLocal);
   const navigate = useNavigate();
   const todos = usePedidos();
+  const { cargando, error } = useEstadoPedidos();
   const fechaHoy = hoyLocal();
   const [busqueda, setBusqueda] = useState('');
   const pedidosDia = todos.filter(p => p.idLocal === idLocal && p.fecha === fechaHoy
@@ -104,18 +105,20 @@ export default function BandejaDia() {
   const ver = (codigo) => navigate(`${RUTAS.bandeja}/${codigo}`);
   const entregar = (codigo) => navigate(`${RUTAS.entrega}?codigo=${codigo}`);
 
+  const ejecutar = async (accion, mensaje) => {
+    try { await accion(); mostrarAviso(mensaje); }
+    catch (fallo) { mostrarAviso(fallo.message || 'No se pudo actualizar el pedido.', 'error'); }
+  };
+
   /* ---------- acciones con aviso ---------- */
   const preparar = (codigo) => {
-    acciones.preparar(codigo);
-    mostrarAviso(`${codigo} pasó a «En preparación».`);
+    ejecutar(() => acciones.preparar(codigo), `${codigo} pasó a «En preparación».`);
   };
   const marcarListo = (codigo) => {
-    acciones.marcarListo(codigo);
-    mostrarAviso(`${codigo} está listo para recoger.`);
+    ejecutar(() => acciones.marcarListo(codigo), `${codigo} está listo para recoger.`);
   };
   const rechazar = (codigo, motivo, detalle) => {
-    acciones.rechazar(codigo, motivo, detalle);
-    mostrarAviso(`${codigo} fue rechazado. El comensal verá el motivo.`);
+    ejecutar(() => acciones.rechazar(codigo, motivo, detalle), `${codigo} fue rechazado. El comensal verá el motivo.`);
   };
   // Acciones que cierran el pedido: piden confirmación antes de ejecutarse
   const entregarIgual = (p) => setConfirmar({
@@ -123,8 +126,7 @@ export default function BandejaDia() {
     texto: `El recojo era a las ${p.recojo}. Confirma que el comensal está en el mostrador: el pedido quedará como entregado.`,
     boton: 'Entregar igual',
     onSi: () => {
-      acciones.entregar(p.codigo);
-      mostrarAviso(`${p.codigo} entregado a ${nombreCorto(p.comensal)}.`);
+      ejecutar(() => acciones.entregar(p.codigo), `${p.codigo} entregado a ${nombreCorto(p.comensal)}.`);
     },
   });
   const noRecogido = (p) => setConfirmar({
@@ -133,8 +135,7 @@ export default function BandejaDia() {
     boton: 'No recogido',
     peligro: true,
     onSi: () => {
-      acciones.noRecogido(p.codigo);
-      mostrarAviso(`${p.codigo} quedó como no recogido.`);
+      ejecutar(() => acciones.noRecogido(p.codigo), `${p.codigo} quedó como no recogido.`);
     },
   });
 
@@ -173,6 +174,9 @@ export default function BandejaDia() {
           </button>
         </div>
       </header>
+
+      {cargando && <p className="bd-alerta" role="status">Cargando pedidos del local…</p>}
+      {error && <p className="bd-alerta" role="alert">No se pudieron cargar los pedidos: {error}</p>}
 
       {proximos.length > 0 && <p className="bd-alerta" role="status">
         <strong>!</strong> {proximos.length} {proximos.length === 1 ? 'pedido tiene' : 'pedidos tienen'} su hora de recojo en los próximos 15 minutos.

@@ -48,7 +48,7 @@ export async function listDbBlocks(id) {
 export async function setDbBlocked(id, adminId, blocked, reason) {
   return sequelize.transaction(async transaction => {
     const rows = await sequelize.query(`
-      SELECT u.id, u.is_blocked, lower(p.name) AS profile
+      SELECT u.id, u.email, u.is_blocked, lower(p.name) AS profile
       FROM users u JOIN profiles p ON p.id = u.profile_id
       WHERE u.id = :id FOR UPDATE OF u
     `, { replacements: { id }, type: QueryTypes.SELECT, transaction });
@@ -75,6 +75,14 @@ export async function setDbBlocked(id, adminId, blocked, reason) {
         WHERE user_id = :id AND is_active = TRUE
       `, { replacements: { id, reason }, transaction });
     }
+    // La acción y su bitácora se confirman juntas; un intento sin cambio no crea log.
+    await sequelize.query(`
+      INSERT INTO logs (user_id, description)
+      VALUES (:adminId, :description)
+    `, {
+      replacements: { adminId, description: `Usuario ${account.email} ${blocked ? 'bloqueado' : 'desbloqueado'}` },
+      transaction,
+    });
     return { ...account, is_blocked: blocked };
   });
 }

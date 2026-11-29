@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useCatalogo } from '../data/catalogo';
 import { leerDemo, guardarDemo, escucharDemo } from '../data/persistenciaDemo';
-import { claveConfiguracion, evaluarCarrito, limpiarCarrito, MAX_CANTIDAD } from '../helpers/carrito';
+import { claveConfiguracion, evaluarCarrito, limpiarCarrito, MAX_CANTIDAD, MAX_NOTA } from '../helpers/carrito';
 
 const CarritoContext = createContext(null);
 
@@ -50,7 +50,7 @@ export function CarritoProvider({ usuarioId, children }) {
       if (!Number.isInteger(cantidadNueva) || cantidadNueva < 1 || cantidadNueva > MAX_CANTIDAD) return;
       guardar(actual.current.map(item => item.key === key ? { ...item, cantidad: cantidadNueva } : item));
     },
-    cambiarNota(key, nota) { guardar(actual.current.map(item => item.key === key ? { ...item, nota: nota.slice(0, 240) } : item)); },
+    cambiarNota(key, nota) { guardar(actual.current.map(item => item.key === key ? { ...item, nota: nota.slice(0, MAX_NOTA) } : item)); },
     quitar(key) { guardar(actual.current.filter(item => item.key !== key)); },
     vaciar() { guardar([]); },
     prepararConfirmacion() {

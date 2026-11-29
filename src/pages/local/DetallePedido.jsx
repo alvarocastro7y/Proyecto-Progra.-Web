@@ -5,7 +5,7 @@ import ModalRechazo from '../../widgets/ModalRechazo';
 import ModalConfirmar from '../../widgets/ModalConfirmar';
 import { mostrarAviso } from '../../widgets/Avisos';
 import {
-  usePedidos, acciones, soles, totalPedido, minutosHasta, nivel, nombreCorto,
+  usePedidos, useEstadoPedidos, acciones, soles, totalPedido, minutosHasta, nivel, nombreCorto,
   ESTADOS, RUTAS,
 } from '../../data/pedidosTienda';
 import { useLocalActivo } from '../../data/estadoLocal';
@@ -38,10 +38,13 @@ export default function DetallePedido() {
   const navigate = useNavigate();
   const idLocal = useLocalActivo();
   const pedidos = usePedidos();
+  const { cargando, error } = useEstadoPedidos();
   const [rechazando, setRechazando] = useState(false);
   const [confirmar, setConfirmar] = useState(null); // { titulo, texto, boton, peligro, onSi }
   const p = pedidos.find((x) => x.codigo === codigo && x.idLocal === idLocal);
 
+  if (cargando) return <section className="bd-vacio card" role="status">Cargando pedido…</section>;
+  if (error && !p) return <section className="bd-vacio card" role="alert">No se pudo cargar el pedido: {error}</section>;
   if (!p) {
     return (
       <section className="bd-vacio card">
@@ -57,26 +60,26 @@ export default function DetallePedido() {
   const notas = p.items.filter((i) => i.nota).length;
   const iniciales = p.comensal.split(' ').slice(0, 2).map((w) => w[0]).join('');
 
+  const ejecutar = async (accion, mensaje) => {
+    try { await accion(); mostrarAviso(mensaje); }
+    catch (fallo) { mostrarAviso(fallo.message || 'No se pudo actualizar el pedido.', 'error'); }
+  };
+
   /* ---------- acciones con aviso ---------- */
   const preparar = () => {
-    acciones.preparar(p.codigo);
-    mostrarAviso(`${p.codigo} pasó a «En preparación».`);
+    ejecutar(() => acciones.preparar(p.codigo), `${p.codigo} pasó a «En preparación».`);
   };
   const marcarListo = () => {
-    acciones.marcarListo(p.codigo);
-    mostrarAviso(`${p.codigo} está listo para recoger.`);
+    ejecutar(() => acciones.marcarListo(p.codigo), `${p.codigo} está listo para recoger.`);
   };
   const volverARecibido = () => {
-    acciones.volverARecibido(p.codigo);
-    mostrarAviso(`${p.codigo} volvió a «Recibido».`);
+    ejecutar(() => acciones.volverARecibido(p.codigo), `${p.codigo} volvió a «Recibido».`);
   };
   const volverAPreparacion = () => {
-    acciones.volverAPreparacion(p.codigo);
-    mostrarAviso(`${p.codigo} volvió a «En preparación».`);
+    ejecutar(() => acciones.volverAPreparacion(p.codigo), `${p.codigo} volvió a «En preparación».`);
   };
   const rechazar = (motivo, detalle) => {
-    acciones.rechazar(p.codigo, motivo, detalle);
-    mostrarAviso(`${p.codigo} fue rechazado. El comensal verá el motivo.`);
+    ejecutar(() => acciones.rechazar(p.codigo, motivo, detalle), `${p.codigo} fue rechazado. El comensal verá el motivo.`);
   };
   // Acciones que cierran el pedido: piden confirmación antes de ejecutarse
   const entregarIgual = () => setConfirmar({
@@ -84,8 +87,7 @@ export default function DetallePedido() {
     texto: `El recojo era a las ${p.recojo}. Confirma que el comensal está en el mostrador: el pedido quedará como entregado.`,
     boton: 'Entregar igual',
     onSi: () => {
-      acciones.entregar(p.codigo);
-      mostrarAviso(`${p.codigo} entregado a ${nombreCorto(p.comensal)}.`);
+      ejecutar(() => acciones.entregar(p.codigo), `${p.codigo} entregado a ${nombreCorto(p.comensal)}.`);
     },
   });
   const noRecogido = () => setConfirmar({
@@ -94,8 +96,7 @@ export default function DetallePedido() {
     boton: 'No recogido',
     peligro: true,
     onSi: () => {
-      acciones.noRecogido(p.codigo);
-      mostrarAviso(`${p.codigo} quedó como no recogido.`);
+      ejecutar(() => acciones.noRecogido(p.codigo), `${p.codigo} quedó como no recogido.`);
     },
   });
 

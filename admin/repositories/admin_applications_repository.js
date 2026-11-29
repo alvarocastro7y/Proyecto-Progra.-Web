@@ -57,6 +57,10 @@ export async function decideApplication(id, approved, reason, adminId) {
         SET status = 'rejected', decision_reason = :reason, reviewed_by = :adminId, decided_at = NOW()
         WHERE id = :id RETURNING ${PUBLIC_FIELDS}
       `, { id, reason, adminId }, transaction);
+      await query(`
+        INSERT INTO logs (user_id, description)
+        VALUES (:adminId, :description)
+      `, { adminId, description: `Solicitud de local ${application.business_name} rechazada` }, transaction);
       return rejected[0];
     }
 
@@ -99,6 +103,10 @@ export async function decideApplication(id, approved, reason, adminId) {
           user_id = :userId, venue_id = :venueId
       WHERE id = :id RETURNING ${PUBLIC_FIELDS}
     `, { id, adminId, userId, venueId }, transaction);
+    await query(`
+      INSERT INTO logs (user_id, description)
+      VALUES (:adminId, :description)
+    `, { adminId, description: `Solicitud de local ${application.business_name} aprobada` }, transaction);
     return approvedRows[0];
   });
 }
