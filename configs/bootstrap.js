@@ -10,6 +10,7 @@ import flash from 'connect-flash';
 import FileStore from 'session-file-store';
 import fs from 'fs';
 import crypto from 'crypto';
+import pg from 'pg';
 
 import websiteRoutes from '../website/routes.js';
 import adminRoutes from '../admin/configs/routes.js';
@@ -47,6 +48,66 @@ class LocalFileStore extends FileStoreSession {
   set(sid, value, callback) { this.queue(sid, done => super.set(sid, value, done), callback); }
   touch(sid, value, callback) { this.queue(sid, done => super.touch(sid, value, done), callback); }
   destroy(sid, callback) { this.queue(sid, done => super.destroy(sid, done), callback); }
+}
+
+class PgSessionStore extends session.Store {
+  constructor({ ttlMs = 1000 * 60 * 60 * 24 } = {}) {
+    super();
+    this.ttlMs = ttlMs;
+    this.pool = new pg.Pool({
+      host: process.env.DB_HOST,
+      port: Number(process.env.DB_PORT || 5432),
+      database: process.env.DB_NAME || 'postgres',
+      user: process.env.DB_USER,
+      password: process.env.DB_PASS,
+      ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+      max: 1,
+      idleTimeoutMillis: 10000
+    });
+    this.ready = this.pool.query(`
+      CREATE TABLE IF NOT EXISTS user_sessions (
+        sid    varchar PRIMARY KEY,
+        sess   json NOT NULL,
+        expire timestamp(6) NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_user_sessions_expire ON user_sessions (expire);
+    `).catch(error => console.error('No se pudo preparar la tabla user_sessions:', error.message));
+  }
+
+  expiry(sess) {
+    return sess?.cookie?.expires ? new Date(sess.cookie.expires) : new Date(Date.now() + this.ttlMs);
+  }
+
+  get(sid, callback) {
+    this.ready
+      .then(() => this.pool.query('SELECT sess FROM user_sessions WHERE sid = $1 AND expire > NOW()', [sid]))
+      .then(result => callback(null, result.rows[0]?.sess ?? null))
+      .catch(callback);
+  }
+
+  set(sid, sess, callback) {
+    this.ready
+      .then(() => this.pool.query(
+        `INSERT INTO user_sessions (sid, sess, expire) VALUES ($1, $2, $3)
+         ON CONFLICT (sid) DO UPDATE SET sess = EXCLUDED.sess, expire = EXCLUDED.expire`,
+        [sid, JSON.stringify(sess), this.expiry(sess)]))
+      .then(() => callback?.(null))
+      .catch(error => callback?.(error));
+  }
+
+  touch(sid, sess, callback) {
+    this.ready
+      .then(() => this.pool.query('UPDATE user_sessions SET expire = $2 WHERE sid = $1', [sid, this.expiry(sess)]))
+      .then(() => callback?.(null))
+      .catch(error => callback?.(error));
+  }
+
+  destroy(sid, callback) {
+    this.ready
+      .then(() => this.pool.query('DELETE FROM user_sessions WHERE sid = $1', [sid]))
+      .then(() => callback?.(null))
+      .catch(error => callback?.(error));
+  }
 }
 
 function localSessionSecret(sessionPath) {
@@ -120,7 +181,7 @@ export default function bootstrap(app) {
   // Configuración de la sesión
   const sessionConfig = {
     secret: process.env.SESSION_SECRET || (isVercel
-      ? crypto.randomBytes(32).toString('hex')
+      ? crypto.createHash('sha256').update('coffeebreak-' + (process.env.DB_PASS || 'sin-secreto')).digest('hex')
       : localSessionSecret(sessionPath)),
     resave: false,
     saveUninitialized: false,
@@ -133,17 +194,10 @@ export default function bootstrap(app) {
   };
 
   if (isVercel) {
-    // Crear directorio temporal si no existe
-    if (!fs.existsSync('/tmp/sessions')) {
-      fs.mkdirSync('/tmp/sessions', { recursive: true });
+    if (!process.env.SESSION_SECRET) {
+      console.warn('Falta SESSION_SECRET en Vercel: define una variable con un texto largo y aleatorio.');
     }
-    
-    sessionConfig.store = new FileStoreSession({
-      path: '/tmp/sessions',
-      retries: 0,
-      ttl: 60 * 60 * 24,
-      reapInterval: 60 * 60 // Limpiar cada hora
-    });
+    sessionConfig.store = new PgSessionStore();
   } else {
     // En local, usar el path normal
     sessionConfig.store = new LocalFileStore({
